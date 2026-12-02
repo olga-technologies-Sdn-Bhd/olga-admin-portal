@@ -1,4 +1,4 @@
-import type { AdminEvent, AdminMember, DashboardStats, EventInput, ModerationReport, PrivacyRequest, Venue, VenueInput } from './types';
+import type { AdminContext, AdminEvent, AdminMember, Attendee, DashboardStats, EventInput, ModerationReport, PrivacyRequest, Venue, VenueInput } from './types';
 
 const day = 86_400_000;
 const iso = (offsetDays: number) => new Date(Date.now() + offsetDays * day).toISOString();
@@ -27,13 +27,32 @@ const venues: Venue[] = [
 
 const event = (eventId: string, name: string, start: number, status: AdminEvent['status'], attendeeCount: number): AdminEvent => ({
   eventId, communityId: 'olga', name, description: null, startsAt: iso(start), endsAt: iso(start + 0.2), status,
-  liveModeEnabled: true, venueId: 'ven_olympia', venue: 'Olympia London', attendeeCount, liveCount: 0, etag: '"1"', createdAt: iso(-30), updatedAt: iso(-1),
+  liveModeEnabled: true, checkInRequired: false, venueId: 'ven_olympia', venue: 'Olympia London', attendeeCount, liveCount: 0, etag: '"1"', createdAt: iso(-30), updatedAt: iso(-1),
 });
 const events: AdminEvent[] = [
-  event('evt_london_tech', 'London Tech Week Mixer', 3, 'PUBLISHED', 184),
+  event('evt_london_tech', 'London Tech Week Mixer', 3, 'PUBLISHED', members.length),
   event('evt_design', 'Design Leaders Meetup', 21, 'DRAFT', 0),
   event('evt_ai_summit', 'AI Summit Networking', -5, 'COMPLETED', 312),
 ];
+
+const eventAttendees: Record<string, Attendee[]> = {
+  evt_london_tech: members.map(({ memberId, displayName, headline }) => ({
+    memberId, displayName, headline, registeredAt: iso(-1), status: 'REGISTERED', checkedInAt: null, isLive: false,
+  })),
+};
+
+export const attendeesForEvent = (eventId: string) => delay(eventAttendees[eventId] ?? []);
+
+export function checkInAttendee(eventId: string, memberId: string) {
+  const event = events.find((value) => value.eventId === eventId);
+  if (event?.status !== 'PUBLISHED' && event?.status !== 'ACTIVE') throw new Error('This event is closed for check-in.');
+  const attendee = eventAttendees[eventId]?.find((value) => value.memberId === memberId);
+  if (attendee?.status === 'CHECKED_IN') return delay(undefined);
+  if (attendee?.status !== 'REGISTERED') throw new Error('This registration cannot be checked in.');
+  attendee.status = 'CHECKED_IN';
+  attendee.checkedInAt = new Date().toISOString();
+  return delay(undefined);
+}
 
 const reports: ModerationReport[] = [
   { reportId: 'case-001', sourceType: 'MEMBER_REPORT', subjectMemberId: members[4].memberId, subjectDisplayName: members[4].displayName, resourceType: 'PROFILE', resourceId: members[4].memberId, priority: 'NORMAL', status: 'OPEN', etag: '"1"', createdAt: iso(-1), closedAt: null },
@@ -49,6 +68,13 @@ type Row<K extends keyof Data> = Data[K][number];
 
 export const list = <K extends keyof Data>(k: K) => delay(data[k]);
 
+export const adminContext = () => delay<AdminContext>({
+  actorId: 'adm_mock', displayName: 'Local Administrator', isPlatformAdmin: true,
+  roles: ['Olga.PlatformAdmin'],
+  permissions: ['COMMUNITY_SWITCH', 'COMMUNITY_READ', 'STATS_READ', 'EVENT_READ', 'EVENT_MANAGE', 'MEMBER_READ', 'MEMBER_MANAGE', 'VENUE_READ', 'VENUE_MANAGE', 'MODERATION_READ', 'MODERATION_MANAGE', 'PRIVACY_READ', 'PRIVACY_MANAGE', 'AUDIT_READ', 'SCI_ADMIN'],
+  communities: [{ communityId: 'olga', name: 'OLGA', status: 'ACTIVE', defaultLocale: 'en-IN' }],
+});
+
 export function patch<K extends keyof Data>(k: K, key: keyof Row<K>, value: string, changes: Partial<Row<K>>) {
   const row = (data[k] as Row<K>[]).find((x) => x[key] === value);
   if (!row) throw new Error('Not found');
@@ -60,7 +86,7 @@ export function createEvent(input: EventInput, publish: boolean) {
   const now = new Date().toISOString();
   const row: AdminEvent = {
     ...input, eventId: `evt_${crypto.randomUUID().slice(0, 8)}`, communityId: 'olga', status: publish ? 'PUBLISHED' : 'DRAFT',
-    venue: venues.find((v) => v.venueId === input.venueId)?.name ?? null, attendeeCount: 0, liveCount: 0, etag: '"1"', createdAt: now, updatedAt: now,
+    checkInRequired: false, venue: venues.find((v) => v.venueId === input.venueId)?.name ?? null, attendeeCount: 0, liveCount: 0, etag: '"1"', createdAt: now, updatedAt: now,
   };
   events.push(row);
   return delay(row);
@@ -82,20 +108,6 @@ export function stats(): Promise<DashboardStats> {
     pendingPrivacyRequests: privacyRequests.filter((p) => p.status !== 'COMPLETED' && p.status !== 'REJECTED').length,
     connectionsLast7Days: 57,
   });
-}
-
-export function suspendReportedMember(reportId: string) {
-  const report = reports.find((r) => r.reportId === reportId);
-  if (!report?.subjectMemberId) throw new Error('Report subject not found');
-  const member = members.find((m) => m.memberId === report.subjectMemberId);
-  if (!member) throw new Error('Member not found');
-  member.profileStatus = 'HIDDEN';
-  member.etag = nextEtag(member.etag);
-  member.updatedAt = new Date().toISOString();
-  report.status = 'ACTIONED';
-  report.etag = nextEtag(report.etag);
-  report.closedAt = new Date().toISOString();
-  return delay(report);
 }
 
 const nextEtag = (etag: string) => `"${Number(etag.replaceAll('"', '')) + 1}"`;

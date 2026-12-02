@@ -10,7 +10,6 @@
     "sessionMinutes": 480,
     "authority": "",
     "clientId": "",
-    "apiScopes": [],
-    "requiredRole": "Olga.Admin"
+    "apiScopes": []
   }
 }

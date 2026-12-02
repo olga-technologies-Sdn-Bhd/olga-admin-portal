@@ -85,7 +85,15 @@ export function ActionMenu({ label = 'More actions', children }: { label?: strin
 }
 
 export function errorMessage(error: unknown): string {
-  if (error instanceof ApiError) return `${error.code.replace(/_/g, ' ').toLowerCase()}${error.correlationId ? ` (ref ${error.correlationId})` : ''}`;
+  if (error instanceof ApiError) {
+    const message = error.status === 401 ? 'Your session has expired. Sign in again.'
+      : error.status === 403 ? 'You do not have permission for this action.'
+        : error.status === 404 ? 'This resource is unavailable.'
+          : error.status === 409 ? 'This change conflicts with the current resource state.'
+            : error.status === 412 ? 'This resource changed. Refresh it and review the latest version.'
+              : error.code.replace(/_/g, ' ').toLowerCase();
+    return `${message}${error.correlationId ? ` (ref ${error.correlationId})` : ''}`;
+  }
   return error instanceof Error ? error.message : String(error);
 }
 

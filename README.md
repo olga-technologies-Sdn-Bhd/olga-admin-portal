@@ -116,9 +116,9 @@ Pull requests run linting, type checking, tests, and a production build. Pushes 
 |---|---|---|
 | `none` | No login | local, dev |
 | `basic` | One fixed username/password. `config.json` holds only its SHA-256 hash | local, dev |
-| `entra` | Microsoft Entra ID sign-in plus the `Olga.Admin` app role | everywhere (**required** in production) |
+| `entra` | Microsoft Entra ID sign-in; Core resolves role and company access server-side | everywhere (**required** in production) |
 
-> Dev deployments currently default to `none` so the portal can be opened before the admin Entra registration exists. Production remains fail-closed and requires `entra`. `basic` is a convenience gate, not real security: the check runs in the browser.
+> Hosted dev and production deployments both require Entra and the matching environment variables below. Local mock mode can be used without an Entra registration.
 
 To change the basic-mode password, put the new hash in `auth.passwordSha256`:
 
@@ -131,7 +131,7 @@ node -e "console.log(require('crypto').createHash('sha256').update(process.argv[
 1. **Azure:** enable the admin Static Web App in `Olga.Infrastructure` and copy its deployment token.
 2. **Entra ID:** register the admin SPA:
    - Redirect URI: `https://<swa-host>`
-   - App role: `Olga.Admin`, assigned to the admins
+   - App roles: `Olga.PlatformAdmin` and `Olga.CommunityAdmin`, assigned as appropriate
    - Delegated Olga.Core scope
 3. **GitHub → Settings → Environments** (`dev`, `prd`):
 
@@ -141,15 +141,14 @@ node -e "console.log(require('crypto').createHash('sha256').update(process.argv[
    |---|---|---|
    | Secret | `AZURE_STATIC_WEB_APPS_API_TOKEN` | SWA deployment token; deployment is skipped until configured |
    | Variable | `ADMIN_API_BASE_URL` | Core API URL from the table above (optional; defaults to `environments.json`) |
-   | Variable | `ADMIN_AUTH_AUTHORITY` | `https://login.microsoftonline.com/<tenant-id>` (required for `prd`) |
-   | Variable | `ADMIN_AUTH_CLIENT_ID` | Admin SPA client ID (required for `prd`) |
-   | Variable | `ADMIN_AUTH_API_SCOPES` | `api://<api-client-id>/access_as_user` (required for `prd`) |
-   | Variable | `ADMIN_AUTH_REQUIRED_ROLE` | `Olga.Admin` (optional, this is the default) |
+   | Variable | `ADMIN_AUTH_AUTHORITY` | `https://login.microsoftonline.com/<tenant-id>` for the deployment environment |
+   | Variable | `ADMIN_AUTH_CLIENT_ID` | Admin SPA client ID for the deployment environment |
+   | Variable | `ADMIN_AUTH_API_SCOPES` | `api://<api-client-id>/access_as_user` for the deployment environment |
 
 4. **Olga.Core:**
    - allow CORS from the admin panel's origin
    - return an `etag` on mutable admin resources and require that value in `If-Match` for updates
-   - implement `POST /v1/admin/reports/{reportId}/suspend-member` so member suspension and the report's transition to `ACTIONED` commit in one database transaction
+   - protect only `/v1/admin/*` and `/v1/platform-admin/*`; keep existing mobile authentication behavior unchanged
 
 ---
 
@@ -198,7 +197,7 @@ The `build-test-deploy` workflow runs linting, type checking, tests, and a build
 | Settings shows **Unreachable** | The API is down, or you started the wrong script. Check **Settings → Core API URL** |
 | Changes went to the wrong environment | Check the sidebar badge. `npm run dev` = dev, `npm run dev:prod` = prod |
 | "Too many failed attempts" | Wait 30 seconds or close the tab |
-| "Access denied" after Entra sign-in | Your account lacks the `Olga.Admin` app role |
+| "Access denied" after Entra sign-in | Check the Entra admin app role and the active database principal/community assignment |
 | Port 5173 in use | `npm run dev -- --port 5174` |
 
 ---

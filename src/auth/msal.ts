@@ -31,13 +31,6 @@ export function activeAccount(): AccountInfo | null {
   return instance?.getActiveAccount() ?? null;
 }
 
-export function hasRequiredRole(account: AccountInfo | null): boolean {
-  const role = config().auth.requiredRole;
-  if (!role) return account !== null;
-  const roles = (account?.idTokenClaims?.roles as string[] | undefined) ?? [];
-  return roles.includes(role);
-}
-
 export function login(): Promise<void> {
   return instance!.loginRedirect({ scopes: config().auth.apiScopes });
 }

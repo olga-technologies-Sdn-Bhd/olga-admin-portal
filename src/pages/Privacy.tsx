@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { getPrivacyRequests, setPrivacyRequestStatus } from '../api/admin';
+import { communityUrl, useAdminContext, useCommunity } from '../admin/AdminContext';
 import type { PrivacyRequest, PrivacyStatus } from '../api/types';
 import { Pagination, usePagination } from '../components/Pagination';
 import { useConfirm, useToast } from '../components/feedback';
@@ -9,17 +10,19 @@ import { Badge, PageHeader, QueryState, errorMessage, fmtDate, useNow } from '..
 const closed = (p: PrivacyRequest) => p.status === 'COMPLETED' || p.status === 'REJECTED';
 
 export function Privacy() {
+  const community = useCommunity();
+  const { hasPermission } = useAdminContext();
   const qc = useQueryClient();
   const toast = useToast();
   const confirm = useConfirm();
   const now = useNow();
-  const requests = useQuery({ queryKey: ['privacy'], queryFn: getPrivacyRequests });
+  const requests = useQuery({ queryKey: ['privacy', community.communityId, {}], queryFn: () => getPrivacyRequests(community.communityId) });
   const update = useMutation({
-    mutationFn: ({ p, s }: { p: PrivacyRequest; s: PrivacyStatus }) => setPrivacyRequestStatus(p.privacyRequestId, s, p.etag),
+    mutationFn: ({ p, s }: { p: PrivacyRequest; s: PrivacyStatus }) => setPrivacyRequestStatus(community.communityId, p.privacyRequestId, s, p.etag),
     onSuccess: (_, { s }) => {
       toast('success', `Request marked ${s.toLowerCase()}`);
-      qc.invalidateQueries({ queryKey: ['privacy'] });
-      qc.invalidateQueries({ queryKey: ['stats'] });
+      qc.invalidateQueries({ queryKey: ['privacy', community.communityId] });
+      qc.invalidateQueries({ queryKey: ['stats', community.communityId] });
     },
     onError: (e) => toast('error', `Update failed: ${errorMessage(e)}`),
   });
@@ -55,7 +58,7 @@ export function Privacy() {
                   const pending = update.isPending && update.variables?.p.privacyRequestId === p.privacyRequestId;
                   return (
                     <tr key={p.privacyRequestId}>
-                      <td><Link className="record-link" to={`/privacy/${encodeURIComponent(p.privacyRequestId)}`}><code>{p.privacyRequestId.slice(0, 12)}</code></Link></td>
+                      <td><Link className="record-link" to={communityUrl(community.communityId, `privacy/${encodeURIComponent(p.privacyRequestId)}`)}><code>{p.privacyRequestId.slice(0, 12)}</code></Link></td>
                       <td>{p.memberId}</td>
                       <td>{p.requestType.replace(/_/g, ' ').toLowerCase()}</td>
                       <td>{fmtDate(p.createdAt)}</td>
@@ -63,10 +66,10 @@ export function Privacy() {
                       <td><Badge value={p.status} /></td>
                       <td>
                         <div className="row-actions">
-                          {p.status === 'OPEN' && <button className="btn btn-sm" disabled={pending} onClick={() => update.mutate({ p, s: 'VERIFIED' })}>{pending ? 'Updating…' : 'Verify identity'}</button>}
-                          {p.status === 'VERIFIED' && <button className="btn btn-sm" disabled={pending} onClick={() => update.mutate({ p, s: 'PROCESSING' })}>{pending ? 'Updating…' : 'Start processing'}</button>}
-                          {p.status === 'PROCESSING' && <button className="btn btn-sm btn-primary" disabled={pending} onClick={() => void finish(p, 'COMPLETED')}>{pending ? 'Updating…' : 'Mark complete'}</button>}
-                          {!closed(p) && <button className="btn btn-sm btn-danger" disabled={pending} onClick={() => void finish(p, 'REJECTED')}>{pending ? 'Updating…' : 'Reject'}</button>}
+                          {hasPermission('PRIVACY_MANAGE') && p.status === 'OPEN' && <button className="btn btn-sm" disabled={pending} onClick={() => update.mutate({ p, s: 'VERIFIED' })}>{pending ? 'Updating…' : 'Verify identity'}</button>}
+                          {hasPermission('PRIVACY_MANAGE') && p.status === 'VERIFIED' && <button className="btn btn-sm" disabled={pending} onClick={() => update.mutate({ p, s: 'PROCESSING' })}>{pending ? 'Updating…' : 'Start processing'}</button>}
+                          {hasPermission('PRIVACY_MANAGE') && p.status === 'PROCESSING' && <button className="btn btn-sm btn-primary" disabled={pending} onClick={() => void finish(p, 'COMPLETED')}>{pending ? 'Updating…' : 'Mark complete'}</button>}
+                          {hasPermission('PRIVACY_MANAGE') && !closed(p) && <button className="btn btn-sm btn-danger" disabled={pending} onClick={() => void finish(p, 'REJECTED')}>{pending ? 'Updating…' : 'Reject'}</button>}
                         </div>
                       </td>
                     </tr>

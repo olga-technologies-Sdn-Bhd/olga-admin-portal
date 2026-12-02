@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useState, type React
 import { config } from '../config';
 import { basicLogout, currentBasicSession, type BasicSession } from './basic';
 import { LoginPage } from './LoginPage';
-import { activeAccount, hasRequiredRole, login, logout } from './msal';
+import { activeAccount, login, logout } from './msal';
 
 export interface AuthUser { name: string; username: string }
 interface AuthState { user: AuthUser | null; logout: () => void }
@@ -40,21 +40,6 @@ function BasicGate({ children }: { children: ReactNode }) {
 function EntraGate({ children }: { children: ReactNode }) {
   const account = activeAccount();
   if (!account) return <LoginPage mode="entra" onEntraLogin={() => void login()} />;
-
-  if (!hasRequiredRole(account)) {
-    return (
-      <div className="center-screen">
-        <div className="card auth-card">
-          <h1>Access denied</h1>
-          <p className="muted">
-            <strong>{account.username}</strong> is signed in but doesn't have the <code>{config().auth.requiredRole}</code> role.
-            Ask an administrator to grant it.
-          </p>
-          <button className="btn btn-block" onClick={() => void logout()}>Sign out</button>
-        </div>
-      </div>
-    );
-  }
 
   const user = { name: account.name ?? account.username, username: account.username };
   return <AuthContext.Provider value={{ user, logout: () => void logout() }}>{children}</AuthContext.Provider>;
