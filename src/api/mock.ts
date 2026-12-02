@@ -1,4 +1,4 @@
-import type { AdminContext, AdminEvent, AdminMember, Attendee, DashboardStats, EventInput, ModerationReport, PrivacyRequest, Venue, VenueInput } from './types';
+import type { AdminContext, AdminEvent, AdminMember, Attendee, DashboardStats, EventInput, ModerationReport, PrivacyRequest, SciChangeApproval, SciChangeProposal, Venue, VenueInput } from './types';
 
 const day = 86_400_000;
 const iso = (offsetDays: number) => new Date(Date.now() + offsetDays * day).toISOString();
@@ -111,3 +111,24 @@ export function stats(): Promise<DashboardStats> {
 }
 
 const nextEtag = (etag: string) => `"${Number(etag.replaceAll('"', '')) + 1}"`;
+
+const sciApprovals: SciChangeApproval[] = [];
+export const listSciApprovals = () => delay(sciApprovals);
+
+export function createSciApproval(input: SciChangeProposal) {
+  const requestedAt = new Date().toISOString();
+  const value: SciChangeApproval = {
+    ...input, changeApprovalId: crypto.randomUUID(), payloadHash: 'mock',
+    requestedBy: 'adm_mock', requestedAt, approvedBy: 'adm_mock', approvedAt: requestedAt,
+    status: 'APPROVED', appliedAt: null, allowedActions: ['APPLY'], etag: '"1"',
+  };
+  sciApprovals.unshift(value);
+  return delay(value);
+}
+
+export function updateSciApproval(id: string, changes: Partial<SciChangeApproval>) {
+  const value = sciApprovals.find((approval) => approval.changeApprovalId === id);
+  if (!value) throw new Error('SCI approval not found');
+  Object.assign(value, changes, { etag: nextEtag(value.etag) });
+  return delay(value);
+}

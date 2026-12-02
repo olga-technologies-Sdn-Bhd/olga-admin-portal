@@ -16,7 +16,8 @@ const toSnake = (s: string) => s.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`)
 function convertKeys(value: unknown, fn: (k: string) => string): unknown {
   if (Array.isArray(value)) return value.map((v) => convertKeys(v, fn));
   if (value && typeof value === 'object') {
-    return Object.fromEntries(Object.entries(value).map(([k, v]) => [fn(k), convertKeys(v, fn)]));
+    // SCI's payload is an opaque, hashed JSON document with its own schema.
+    return Object.fromEntries(Object.entries(value).map(([k, v]) => [fn(k), k === 'payload' ? v : convertKeys(v, fn)]));
   }
   return value;
 }
@@ -36,6 +37,7 @@ export async function request<T>(method: string, path: string, body?: unknown, o
   if (method !== 'GET') headers['Idempotency-Key'] = options.idempotencyKey ?? crypto.randomUUID();
   if (options.ifMatch) headers['If-Match'] = options.ifMatch;
   const token = await getAccessToken();
+  if (config().auth.mode === 'entra' && !token) throw new ApiError(0, 'SIGN_IN_REQUIRED', null);
   if (token) headers.Authorization = `Bearer ${token}`;
 
   let res: Response;
@@ -58,7 +60,8 @@ export async function request<T>(method: string, path: string, body?: unknown, o
           : 'REQUEST_FAILED';
     try {
       const err = await res.json();
-      code = err.code ?? err.error ?? code;
+      const candidate = err?.code ?? err?.error;
+      if (typeof candidate === 'string' && candidate) code = candidate;
     } catch { /* non-JSON error body */ }
     throw new ApiError(res.status, code, res.headers.get('X-Correlation-Id'));
   }

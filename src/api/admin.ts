@@ -1,6 +1,6 @@
 // Admin data access against Olga.Core /v1/admin/*. With useMocks (local only) the same
 // functions run against in-memory data; mocks are imported lazily so they never ship otherwise.
-import { mocksEnabled, request } from './client';
+import { ApiError, mocksEnabled, request } from './client';
 import type {
   AdminEvent, AdminMember, Attendee, DashboardStats, EventInput, ModerationReport, PrivacyRequest,
   PrivacyStatus, ProfileStatus, ReportStatus, Venue, VenueInput,
@@ -37,6 +37,13 @@ export async function setMemberStatus(communityId: string, memberId: string, pro
 
 export async function getEvents(communityId: string): Promise<AdminEvent[]> {
   return mocksEnabled() ? (await mock()).list('events') : request('GET', communityPath(communityId, 'events'));
+}
+
+export async function getEvent(communityId: string, eventId: string): Promise<AdminEvent> {
+  if (!mocksEnabled()) return request('GET', itemPath(communityId, 'events', eventId));
+  const value = (await (await mock()).list('events')).find((event) => event.eventId === eventId && event.communityId === communityId);
+  if (!value) throw new ApiError(404, 'EVENT_NOT_FOUND', null);
+  return value;
 }
 
 export async function createEvent(communityId: string, input: EventInput, publish: boolean, idempotencyKey?: string): Promise<AdminEvent> {
@@ -112,22 +119,36 @@ export async function getSciConfiguration(): Promise<SciAdminConfiguration> {
   return request('GET', '/v1/platform-admin/sci/configuration');
 }
 
-export async function getSciApprovals(): Promise<SciChangeApprovalPage> {
-  if (mocksEnabled()) return { items: [], nextCursor: null };
-  return request('GET', '/v1/platform-admin/sci/approvals?limit=100');
+export async function getSciApprovals(cursor: string | null): Promise<SciChangeApprovalPage> {
+  if (mocksEnabled()) return { items: await (await mock()).listSciApprovals(), nextCursor: null };
+  const params = new URLSearchParams({ limit: '50' });
+  if (cursor !== null) params.set('cursor', cursor);
+  return request('GET', `/v1/platform-admin/sci/approvals?${params}`);
+}
+
+export async function getSciApproval(id: string): Promise<SciChangeApproval> {
+  if (!mocksEnabled()) return request('GET', `/v1/platform-admin/sci/approvals/${encodeURIComponent(id)}`);
+  const approval = (await (await mock()).listSciApprovals()).find((value) => value.changeApprovalId === id);
+  if (!approval) throw new ApiError(404, 'SCI_APPROVAL_NOT_FOUND', null);
+  return approval;
 }
 
 export async function createSciApproval(input: SciChangeProposal): Promise<SciChangeApproval> {
-  if (mocksEnabled()) return { changeApprovalId: crypto.randomUUID(), ...input, payloadHash: 'mock', requestedBy: 'mock-admin', requestedAt: new Date().toISOString(), approvedBy: null, approvedAt: null, status: input.changeType === 'CORE_RULE' ? 'APPROVED' : 'PENDING', appliedAt: null, allowedActions: [], etag: '"mock"' };
+  if (mocksEnabled()) return (await mock()).createSciApproval(input);
   return request('POST', '/v1/platform-admin/sci/approvals', input);
 }
 
 export async function decideSciApproval(value: SciChangeApproval, approve: boolean): Promise<SciChangeApproval> {
-  if (mocksEnabled()) return { ...value, status: approve ? 'APPROVED' : 'REJECTED', allowedActions: approve ? ['APPLY'] : [] };
+  if (mocksEnabled()) return (await mock()).updateSciApproval(value.changeApprovalId, {
+    status: approve ? 'APPROVED' : 'REJECTED', allowedActions: approve ? ['APPLY'] : [],
+    approvedBy: approve ? 'mock-reviewer' : null, approvedAt: approve ? new Date().toISOString() : null,
+  });
   return request('POST', `/v1/platform-admin/sci/approvals/${encodeURIComponent(value.changeApprovalId)}/decision`, { approve }, { ifMatch: value.etag });
 }
 
 export async function applySciApproval(value: SciChangeApproval): Promise<SciChangeApproval> {
-  if (mocksEnabled()) return { ...value, status: 'APPLIED', appliedAt: new Date().toISOString(), allowedActions: [] };
+  if (mocksEnabled()) return (await mock()).updateSciApproval(value.changeApprovalId, {
+    status: 'APPLIED', appliedAt: new Date().toISOString(), allowedActions: [],
+  });
   return request('POST', `/v1/platform-admin/sci/approvals/${encodeURIComponent(value.changeApprovalId)}/apply`, undefined, { ifMatch: value.etag });
 }

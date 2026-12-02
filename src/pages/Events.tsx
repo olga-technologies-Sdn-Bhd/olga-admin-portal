@@ -8,7 +8,7 @@ import { Pagination, usePagination } from '../components/Pagination';
 import { useConfirm, useToast } from '../components/feedback';
 import { Icon } from '../components/icons';
 import { VenueForm } from './Venues';
-import { ActionMenu, Badge, FilterSummary, Modal, PageHeader, QueryState, SortableHeader, errorMessage, fmtDate, fromLocalInput, toLocalInput } from '../components/ui';
+import { ActionMenu, Badge, FilterSummary, Modal, PageHeader, QueryState, SortableHeader, errorMessage, fmtDate, toLocalInput } from '../components/ui';
 
 export function Events() {
   const community = useCommunity();
@@ -22,8 +22,7 @@ export function Events() {
   const [sort, setSort] = useState<{ key: 'name' | 'startsAt' | 'attendeeCount' | 'status'; direction: 'asc' | 'desc' }>({ key: 'startsAt', direction: 'desc' });
   const [editing, setEditing] = useState<AdminEvent | null>(null);
   const creating = params.get('new') === '1';
-  const filters = { search, status, sort };
-  const events = useQuery({ queryKey: ['events', community.communityId, filters], queryFn: () => getEvents(community.communityId) });
+  const events = useQuery({ queryKey: ['events', community.communityId], queryFn: () => getEvents(community.communityId) });
 
   const refresh = () => { qc.invalidateQueries({ queryKey: ['events', community.communityId] }); qc.invalidateQueries({ queryKey: ['stats', community.communityId] }); };
   const transition = useMutation({
@@ -118,8 +117,10 @@ export function Events() {
 }
 function EventForm({ event, onClose, onSaved }: { event: AdminEvent | null; onClose: () => void; onSaved: () => void }) {
   const community = useCommunity();
+  const { hasPermission } = useAdminContext();
+  const canReadVenues = hasPermission('VENUE_READ');
   const toast = useToast();
-  const venues = useQuery({ queryKey: ['venues', community.communityId, {}], queryFn: () => getVenues(community.communityId) });
+  const venues = useQuery({ queryKey: ['venues', community.communityId], queryFn: () => getVenues(community.communityId), enabled: canReadVenues });
   const [form, setForm] = useState(() => {
     // New events default to 09:00-17:00 one week out.
     const start = new Date(Date.now() + 7 * 86_400_000); start.setHours(9, 0, 0, 0);
@@ -147,7 +148,6 @@ function EventForm({ event, onClose, onSaved }: { event: AdminEvent | null; onCl
     onSuccess: (saved, { publish }) => {
       toast('success', event ? `${saved.name} updated` : `${saved.name} ${publish ? 'published' : 'saved as draft'}`);
       onSaved();
-      onClose();
     },
     onError: (e) => setError(errorMessage(e)),
   });
@@ -156,15 +156,21 @@ function EventForm({ event, onClose, onSaved }: { event: AdminEvent | null; onCl
     e.preventDefault();
     setError(null);
     if (!form.name.trim()) { setError('Event name is required.'); return; }
-    if (new Date(form.endsAt) <= new Date(form.startsAt)) { setError('End time must be after the start time.'); return; }
+    const startsAt = new Date(form.startsAt);
+    const endsAt = new Date(form.endsAt);
+    if (!Number.isFinite(startsAt.getTime()) || !Number.isFinite(endsAt.getTime())) {
+      setError('Enter a valid start and end time.');
+      return;
+    }
+    if (endsAt <= startsAt) { setError('End time must be after the start time.'); return; }
     save.mutate({
       publish,
       input: {
         name: form.name.trim(), description: form.description.trim() || null,
-        startsAt: fromLocalInput(form.startsAt), endsAt: fromLocalInput(form.endsAt),
+        startsAt: startsAt.toISOString(), endsAt: endsAt.toISOString(),
         venueId: form.venueId || null, liveModeEnabled: form.liveModeEnabled,
       },
-    });
+    }, { onSuccess: onClose });
   };
 
   return (
@@ -182,14 +188,16 @@ function EventForm({ event, onClose, onSaved }: { event: AdminEvent | null; onCl
         <label>Ends
           <input type="datetime-local" value={form.endsAt} onChange={(e) => set('endsAt', e.target.value)} required />
         </label>
-        <label className="full">Venue <span className="hint">Missing one? <button type="button" className="link-btn" style={{ padding: 0 }} onClick={() => setAddingVenue(true)}>Add a venue</button></span>
+        {canReadVenues && <label className="full">Venue {hasPermission('VENUE_MANAGE') && <span className="hint">Missing one? <button type="button" className="link-btn" style={{ padding: 0 }} onClick={() => setAddingVenue(true)}>Add a venue</button></span>}
           <select value={form.venueId} onChange={(e) => set('venueId', e.target.value)}>
             <option value="">Venue to be confirmed</option>
+            {form.venueId && !venues.data?.some((v) => v.venueId === form.venueId && v.status === 'ACTIVE') &&
+              <option value={form.venueId}>{event?.venue ?? form.venueId}</option>}
             {(venues.data ?? []).filter((v) => v.status === 'ACTIVE').map((v) => (
               <option key={v.venueId} value={v.venueId}>{v.name}{v.city ? `, ${v.city}` : ''}</option>
             ))}
           </select>
-        </label>
+        </label>}
         <label className="full check">
           <input type="checkbox" checked={form.liveModeEnabled} onChange={(e) => set('liveModeEnabled', e.target.checked)} />
           Allow Live Mode (members can go live and get matched at this event)
@@ -205,7 +213,7 @@ function EventForm({ event, onClose, onSaved }: { event: AdminEvent | null; onCl
           </>}
         </div>
       </form>
-      {addingVenue && <VenueForm onClose={() => setAddingVenue(false)} onCreated={(v) => set('venueId', v.venueId)} />}
+      {addingVenue && canReadVenues && hasPermission('VENUE_MANAGE') && <VenueForm onClose={() => setAddingVenue(false)} onCreated={(v) => set('venueId', v.venueId)} />}
     </Modal>
   );
 }

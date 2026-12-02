@@ -1,36 +1,37 @@
 import type { ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Navigate, Outlet, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { Navigate, Outlet, useMatch, useNavigate } from 'react-router-dom';
 import { getAdminContext } from '../api/admin';
 import type { AdminContext as AdminContextValue } from '../api/types';
 import { QueryState } from '../components/ui';
-import { PortalAdminContext, useAdminContext } from './adminContextState';
+import { ConfirmProvider } from '../components/feedback';
+import { communityUrl, PortalAdminContext, useAdminContext } from './adminContextState';
+import { companyLandingPage } from './navigation';
 
 export function AdminContextGate({ children }: { children: ReactNode }) {
   const query = useQuery({ queryKey: ['admin-context'], queryFn: getAdminContext, staleTime: 60_000 });
   if (query.isLoading) return <div className="center-screen"><p className="muted">Loading administrator access…</p></div>;
   if (query.error) return <div className="center-screen"><div className="card auth-card"><h1>Access unavailable</h1><QueryState isLoading={false} error={query.error} /></div></div>;
-  if (!query.data || query.data.communities.length === 0 && !query.data.isPlatformAdmin) {
+  if (!query.data || (!query.data.communities.some((value) => value.status === 'ACTIVE') && !query.data.isPlatformAdmin)) {
     return <AccessDenied message="Your administrator account has no active company access." />;
   }
   return <AdminContextRouter context={query.data}>{children}</AdminContextRouter>;
 }
 
 function AdminContextRouter({ context, children }: { context: AdminContextValue; children: ReactNode }) {
-  const location = useLocation();
-  const encodedCommunityId = /^\/communities\/([^/]+)/.exec(location.pathname)?.[1];
-  const communityId = encodedCommunityId ? decodeURIComponent(encodedCommunityId) : undefined;
+  const communityId = useMatch('/communities/:communityId/*')?.params.communityId;
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const community = communityId ? context.communities.find((value) => value.communityId === communityId && value.status === 'ACTIVE') ?? null : null;
 
   const switchCommunity = async (nextCommunityId: string) => {
     if (!context.communities.some((value) => value.communityId === nextCommunityId && value.status === 'ACTIVE')) return;
-    if (communityId) {
-      await queryClient.cancelQueries({ predicate: (query) => query.queryKey.includes(communityId) });
-      queryClient.removeQueries({ predicate: (query) => query.queryKey.includes(communityId) });
+    if (communityId && communityId !== nextCommunityId) {
+      const previousCompany = { predicate: (query: { queryKey: readonly unknown[] }) => query.queryKey[1] === communityId };
+      await queryClient.cancelQueries(previousCompany);
+      queryClient.removeQueries(previousCompany);
     }
-    navigate(`/communities/${encodeURIComponent(nextCommunityId)}/overview`);
+    navigate(communityUrl(nextCommunityId, companyLandingPage(context.permissions)));
   };
 
   return (
@@ -45,19 +46,25 @@ function AdminContextRouter({ context, children }: { context: AdminContextValue;
 }
 
 export function CommunityBoundary() {
-  const { communityId = '' } = useParams();
-  const { context } = useAdminContext();
-  if (!context.communities.some((value) => value.communityId === communityId && value.status === 'ACTIVE')) {
+  const { community } = useAdminContext();
+  if (!community) {
     return <AccessDenied message="This company is unavailable or is not assigned to your administrator account." />;
   }
-  return <Outlet />;
+  return <ConfirmProvider key={community.communityId}><Outlet /></ConfirmProvider>;
+}
+
+export function CommunityIndex() {
+  const { context } = useAdminContext();
+  return <Navigate replace to={companyLandingPage(context.permissions)} />;
 }
 
 export function EntryRoute() {
   const { context } = useAdminContext();
   const active = context.communities.filter((value) => value.status === 'ACTIVE');
-  if (active.length === 1) return <Navigate replace to={`/communities/${encodeURIComponent(active[0].communityId)}/overview`} />;
-  if (active.length === 0 && context.isPlatformAdmin) return <Navigate replace to="/platform/sci" />;
+  if (active.length === 1) return <Navigate replace to={communityUrl(active[0].communityId, companyLandingPage(context.permissions))} />;
+  if (active.length === 0) return context.isPlatformAdmin && context.permissions.includes('SCI_ADMIN')
+    ? <Navigate replace to="/platform/sci" />
+    : <AccessDenied message="Your administrator account has no available sections." />;
   return <CompanySelection />;
 }
 

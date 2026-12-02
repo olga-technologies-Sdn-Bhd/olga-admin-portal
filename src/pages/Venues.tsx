@@ -10,14 +10,14 @@ import { Icon } from '../components/icons';
 import { Badge, Modal, PageHeader, QueryState, errorMessage, fmtDate } from '../components/ui';
 
 const browserZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-const zones: string[] = (Intl as { supportedValuesOf?: (k: string) => string[] }).supportedValuesOf?.('timeZone') ?? [browserZone, 'UTC'];
+const zones = [...new Set([browserZone, 'UTC', ...(Intl.supportedValuesOf?.('timeZone') ?? [])])];
 
 export function Venues() {
   const community = useCommunity();
   const { hasPermission } = useAdminContext();
   const [params, setParams] = useSearchParams();
   const [search, setSearch] = useState('');
-  const venues = useQuery({ queryKey: ['venues', community.communityId, { search }], queryFn: () => getVenues(community.communityId) });
+  const venues = useQuery({ queryKey: ['venues', community.communityId], queryFn: () => getVenues(community.communityId) });
   const q = search.trim().toLowerCase();
   const rows = (venues.data ?? []).filter((v) => !q || [v.name, v.city, v.region, v.countryCode].some((x) => x?.toLowerCase().includes(q)));
   const { pageRows, ...pager } = usePagination(rows);
@@ -79,8 +79,6 @@ export function VenueForm({ onClose, onCreated }: { onClose: () => void; onCreat
     onSuccess: async (v) => {
       toast('success', `${v.name} added`);
       await qc.invalidateQueries({ queryKey: ['venues', community.communityId] });
-      onCreated?.(v);
-      onClose();
     },
     onError: (e) => setError(errorMessage(e)),
   });
@@ -89,7 +87,7 @@ export function VenueForm({ onClose, onCreated }: { onClose: () => void; onCreat
     setError(null);
     if (!form.name.trim()) { setError('Venue name is required.'); return; }
     if (!/^[a-z]{2}$/i.test(form.countryCode.trim())) { setError('Country must be a 2-letter code, e.g. IN or GB.'); return; }
-    save.mutate();
+    save.mutate(undefined, { onSuccess: (venue) => { onCreated?.(venue); onClose(); } });
   };
 
   return (

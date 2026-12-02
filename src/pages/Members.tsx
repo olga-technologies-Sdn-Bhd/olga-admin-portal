@@ -19,7 +19,7 @@ export function Members() {
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('');
   const [sort, setSort] = useState<{ key: 'displayName' | 'roleCategory' | 'completenessScore' | 'profileStatus' | 'createdAt'; direction: 'asc' | 'desc' }>({ key: 'createdAt', direction: 'desc' });
-  const members = useQuery({ queryKey: ['members', community.communityId, { search, status }], queryFn: () => getMembers(community.communityId) });
+  const members = useQuery({ queryKey: ['members', community.communityId], queryFn: () => getMembers(community.communityId) });
   const update = useMutation({
     mutationFn: ({ m, s }: { m: AdminMember; s: ProfileStatus }) => setMemberStatus(community.communityId, m.memberId, s, m.etag),
     onSuccess: (_, { m, s }) => {

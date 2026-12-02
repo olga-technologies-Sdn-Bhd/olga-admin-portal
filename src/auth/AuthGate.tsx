@@ -39,7 +39,7 @@ function BasicGate({ children }: { children: ReactNode }) {
 
 function EntraGate({ children }: { children: ReactNode }) {
   const account = activeAccount();
-  if (!account) return <LoginPage mode="entra" onEntraLogin={() => void login()} />;
+  if (!account) return <LoginPage mode="entra" onEntraLogin={login} />;
 
   const user = { name: account.name ?? account.username, username: account.username };
   return <AuthContext.Provider value={{ user, logout: () => void logout() }}>{children}</AuthContext.Provider>;

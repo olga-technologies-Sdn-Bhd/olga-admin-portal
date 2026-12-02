@@ -1,15 +1,17 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
-import { checkInAttendee, getAttendees, getEvents, getMembers, getPrivacyRequests, getReports, getSciApprovals } from '../api/admin';
+import { checkInAttendee, getAttendees, getEvent, getMembers, getPrivacyRequests, getReports, getSciApproval } from '../api/admin';
+import { ApiError } from '../api/client';
 import { communityUrl, useAdminContext, useCommunity } from '../admin/adminContextState';
 import { useToast } from '../components/feedback';
 import { Badge, PageHeader, QueryState, errorMessage, fmtDate } from '../components/ui';
 
 const back = (to: string, label: string) => <Link className="btn" to={to}>← {label}</Link>;
 
-function Missing({ loading, label }: { loading: boolean; label: string }) {
-  return <QueryState isLoading={loading} error={null} empty={!loading} emptyText={`${label} could not be found.`} />;
+function Missing({ loading, error, label }: { loading: boolean; error: Error | null; label: string }) {
+  const missing = !error || (error instanceof ApiError && error.status === 404);
+  return <QueryState isLoading={loading} error={missing ? null : error} empty={!loading && missing} emptyText={`${label} could not be found.`} />;
 }
 
 export function EventDetails() {
@@ -25,8 +27,8 @@ function EventRecord({ id }: { id: string }) {
   const toast = useToast();
   const [search, setSearch] = useState('');
   const attendeeKey = ['attendees', community.communityId, id];
-  const events = useQuery({ queryKey: ['events', community.communityId, {}], queryFn: () => getEvents(community.communityId) });
-  const event = events.data?.find((value) => value.eventId === id);
+  const eventQuery = useQuery({ queryKey: ['events', community.communityId, id], queryFn: () => getEvent(community.communityId, id) });
+  const event = eventQuery.data;
   const attendees = useQuery({ queryKey: attendeeKey, queryFn: () => getAttendees(community.communityId, id), enabled: Boolean(event) });
   const checkIn = useMutation({
     mutationFn: (memberId: string) => checkInAttendee(community.communityId, id, memberId),
@@ -34,7 +36,7 @@ function EventRecord({ id }: { id: string }) {
     onError: (error) => toast('error', `Check-in could not be confirmed. ${errorMessage(error)}`),
     onSettled: () => queryClient.invalidateQueries({ queryKey: attendeeKey }),
   });
-  if (!event) return <Missing loading={events.isLoading} label="Event" />;
+  if (!event) return <Missing loading={eventQuery.isLoading} error={eventQuery.error} label="Event" />;
   const canCheckIn = hasPermission('EVENT_MANAGE') && (event.status === 'PUBLISHED' || event.status === 'ACTIVE');
   const term = search.trim().toLowerCase();
   const visibleAttendees = (attendees.data ?? []).filter((value) =>
@@ -74,9 +76,9 @@ function EventRecord({ id }: { id: string }) {
 export function MemberDetails() {
   const community = useCommunity();
   const { id = '' } = useParams();
-  const query = useQuery({ queryKey: ['members', community.communityId, {}], queryFn: () => getMembers(community.communityId) });
+  const query = useQuery({ queryKey: ['members', community.communityId], queryFn: () => getMembers(community.communityId) });
   const value = query.data?.find((item) => item.memberId === id);
-  if (!value) return <Missing loading={query.isLoading} label="Person" />;
+  if (!value) return <Missing loading={query.isLoading} error={query.error} label="Person" />;
   return <><PageHeader title={value.displayName || 'Unnamed member'} subtitle={value.memberId} actions={back(communityUrl(community.communityId, 'members'), 'Back to people')} />
     <section className="card pad detail-page"><div className="detail-grid">
       <div><span>Status</span><Badge value={value.profileStatus} /></div><div><span>Role</span><strong>{value.roleCategory ?? '—'}</strong></div>
@@ -88,9 +90,9 @@ export function MemberDetails() {
 export function ModerationDetails() {
   const community = useCommunity();
   const { id = '' } = useParams();
-  const query = useQuery({ queryKey: ['reports', community.communityId, {}], queryFn: () => getReports(community.communityId) });
+  const query = useQuery({ queryKey: ['reports', community.communityId], queryFn: () => getReports(community.communityId) });
   const value = query.data?.find((item) => item.reportId === id);
-  if (!value) return <Missing loading={query.isLoading} label="Report" />;
+  if (!value) return <Missing loading={query.isLoading} error={query.error} label="Report" />;
   return <><PageHeader title="Moderation report" subtitle={value.reportId} actions={back(communityUrl(community.communityId, 'moderation'), 'Back to moderation')} />
     <section className="card pad detail-page"><div className="detail-grid">
       <div><span>Status</span><Badge value={value.status} /></div><div><span>Priority</span><Badge value={value.priority} /></div>
@@ -102,9 +104,9 @@ export function ModerationDetails() {
 export function PrivacyDetails() {
   const community = useCommunity();
   const { id = '' } = useParams();
-  const query = useQuery({ queryKey: ['privacy', community.communityId, {}], queryFn: () => getPrivacyRequests(community.communityId) });
+  const query = useQuery({ queryKey: ['privacy', community.communityId], queryFn: () => getPrivacyRequests(community.communityId) });
   const value = query.data?.find((item) => item.privacyRequestId === id);
-  if (!value) return <Missing loading={query.isLoading} label="Privacy request" />;
+  if (!value) return <Missing loading={query.isLoading} error={query.error} label="Privacy request" />;
   return <><PageHeader title="Privacy request" subtitle={value.privacyRequestId} actions={back(communityUrl(community.communityId, 'privacy'), 'Back to requests')} />
     <section className="card pad detail-page"><div className="detail-grid">
       <div><span>Status</span><Badge value={value.status} /></div><div><span>Type</span><strong>{value.requestType.replace(/_/g, ' ').toLowerCase()}</strong></div>
@@ -115,9 +117,9 @@ export function PrivacyDetails() {
 
 export function SciChangeDetails() {
   const { id = '' } = useParams();
-  const query = useQuery({ queryKey: ['sci-approvals'], queryFn: getSciApprovals });
-  const value = query.data?.items.find((item) => item.changeApprovalId === id);
-  if (!value) return <Missing loading={query.isLoading} label="SCI change" />;
+  const query = useQuery({ queryKey: ['sci-approval', id], queryFn: () => getSciApproval(id) });
+  const value = query.data;
+  if (!value) return <Missing loading={query.isLoading} error={query.error} label="SCI change" />;
   return <><PageHeader title={value.changeType.replace(/_/g, ' ').toLowerCase()} subtitle={value.changeApprovalId} actions={back('/platform/sci', 'Back to governance')} />
     <section className="card pad detail-page"><div className="detail-grid">
       <div><span>Status</span><Badge value={value.status} /></div><div><span>Resource</span><strong>{value.resourceId}</strong></div>

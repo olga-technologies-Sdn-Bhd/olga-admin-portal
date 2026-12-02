@@ -24,7 +24,10 @@ function renderRoutes(path = '/') {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const result = render(<QueryClientProvider client={client}><MemoryRouter initialEntries={[path]}><AdminContextGate><Routes>
     <Route index element={<EntryRoute />} />
-    <Route path="communities/:communityId" element={<CommunityBoundary />}><Route path="overview" element={<><Location /><SwitchToAcme /></>} /></Route>
+    <Route path="communities/:communityId" element={<CommunityBoundary />}>
+      <Route path="overview" element={<><Location /><SwitchToAcme /></>} />
+      <Route path="settings" element={<Location />} />
+    </Route>
   </Routes></AdminContextGate></MemoryRouter></QueryClientProvider>);
   return { ...result, client };
 }
@@ -39,7 +42,7 @@ function renderLayout() {
 describe('admin company context', () => {
   beforeEach(() => {
     setConfigForTests({ useMocks: true });
-    adminContext = { actorId: 'adm_1', displayName: 'Admin', isPlatformAdmin: false, roles: ['Olga.CommunityAdmin'], permissions: ['COMMUNITY_READ'], communities: [community('olga', 'OLGA')] };
+    adminContext = { actorId: 'adm_1', displayName: 'Admin', isPlatformAdmin: false, roles: ['Olga.CommunityAdmin'], permissions: ['COMMUNITY_READ', 'STATS_READ'], communities: [community('olga', 'OLGA')] };
   });
 
   it('automatically enters the only active company', async () => {
@@ -52,6 +55,13 @@ describe('admin company context', () => {
     renderRoutes();
     await userEvent.click(await screen.findByRole('button', { name: 'Acme' }));
     expect(await screen.findByText('/communities/acme/overview')).toBeInTheDocument();
+  });
+
+  it('opens an accessible section for a company with an encoded ID', async () => {
+    adminContext.communities = [community('north & west', 'North and West')];
+    adminContext.permissions = ['COMMUNITY_READ'];
+    renderRoutes();
+    expect(await screen.findByText('/communities/north%20%26%20west/settings')).toBeInTheDocument();
   });
 
   it('denies an unassigned direct company URL', async () => {

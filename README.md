@@ -35,7 +35,7 @@ The API URLs live in one place: [`environments.json`](environments.json). Local 
 
 ## Quick start
 
-**Prerequisites:** Node.js 20+ (tested on 22) and Git. You don't need a local backend.
+**Prerequisites:** Node.js 22.13+ (22.x), 24.x, or 26+ and Git. You don't need a local backend.
 
 ```bash
 git clone https://github.com/olga-technologies-Sdn-Bhd/olga-admin-portal.git
@@ -93,7 +93,7 @@ The panel also includes:
 - code-split routes, an error boundary, toasts and confirm dialogs
 - request timeouts
 - security headers (CSP, HSTS, framing)
-- CI and automated deploys
+- CI and manually triggered deployments
 
 **Stack:** React 19 · TypeScript (strict) · Vite · React Router · TanStack Query · MSAL (Entra ID) · Vitest · ESLint
 
@@ -139,7 +139,7 @@ node -e "console.log(require('crypto').createHash('sha256').update(process.argv[
 
    | Kind | Name | Value |
    |---|---|---|
-   | Secret | `AZURE_STATIC_WEB_APPS_API_TOKEN` | SWA deployment token; deployment is skipped until configured |
+   | Secret | `AZURE_STATIC_WEB_APPS_API_TOKEN` | Required SWA deployment token |
    | Variable | `ADMIN_API_BASE_URL` | Core API URL from the table above (optional; defaults to `environments.json`) |
    | Variable | `ADMIN_AUTH_AUTHORITY` | `https://login.microsoftonline.com/<tenant-id>` for the deployment environment |
    | Variable | `ADMIN_AUTH_CLIENT_ID` | Admin SPA client ID for the deployment environment |
@@ -205,5 +205,5 @@ The `build-test-deploy` workflow runs linting, type checking, tests, and a build
 ## Branching
 
 - **`main`** is production. It changes only through PRs from `develop`.
-- **`develop`** is the integration branch and deploys to dev.
+- **`develop`** is the integration branch for manual dev deployments.
 - Branch features off `develop` as `feature/<name>` and open PRs back into `develop`.

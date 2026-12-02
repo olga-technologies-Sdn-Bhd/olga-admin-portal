@@ -16,7 +16,7 @@ export function Privacy() {
   const toast = useToast();
   const confirm = useConfirm();
   const now = useNow();
-  const requests = useQuery({ queryKey: ['privacy', community.communityId, {}], queryFn: () => getPrivacyRequests(community.communityId) });
+  const requests = useQuery({ queryKey: ['privacy', community.communityId], queryFn: () => getPrivacyRequests(community.communityId) });
   const update = useMutation({
     mutationFn: ({ p, s }: { p: PrivacyRequest; s: PrivacyStatus }) => setPrivacyRequestStatus(community.communityId, p.privacyRequestId, s, p.etag),
     onSuccess: (_, { s }) => {

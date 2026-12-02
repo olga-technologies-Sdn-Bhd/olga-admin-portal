@@ -15,7 +15,7 @@ export function Moderation() {
   const toast = useToast();
   const confirm = useConfirm();
   const [filter, setFilter] = useState<'active' | 'all'>('active');
-  const reports = useQuery({ queryKey: ['reports', community.communityId, { filter }], queryFn: () => getReports(community.communityId) });
+  const reports = useQuery({ queryKey: ['reports', community.communityId], queryFn: () => getReports(community.communityId) });
   const refresh = () => ['reports', 'stats', 'members'].forEach((k) => qc.invalidateQueries({ queryKey: [k, community.communityId] }));
   const update = useMutation({
     mutationFn: ({ r, s }: { r: ModerationReport; s: ReportStatus }) =>

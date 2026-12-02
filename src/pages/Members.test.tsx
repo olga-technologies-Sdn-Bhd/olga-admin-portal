@@ -44,10 +44,11 @@ describe('Members', () => {
     expect(await within(row).findByRole('button', { name: 'Reinstate' })).toBeInTheDocument();
   });
 
-  it('includes the company and filters in its query key', async () => {
+  it('reuses the company member query when filtering locally', async () => {
     const { qc } = renderMembers();
     await screen.findByText('Aisha Khan');
-    expect(qc.getQueryCache().getAll().some((query) => query.queryKey[0] === 'members'
-      && query.queryKey[1] === 'olga' && typeof query.queryKey[2] === 'object')).toBe(true);
+    await userEvent.type(screen.getByLabelText('Search members'), 'ben');
+    expect(qc.getQueryCache().findAll({ queryKey: ['members'] }).map((query) => query.queryKey))
+      .toEqual([['members', 'olga']]);
   });
 });
