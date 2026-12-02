@@ -108,7 +108,7 @@ The panel also includes:
 | `develop` | `dev` | Dev admin panel → dev Olga.Core |
 | `main` | `prd` | Prod admin panel → prod Olga.Core |
 
-Pull requests run linting, type checking, tests, and a production build. Pushes to `develop` and `main` run the same checks, then `scripts/write-config.mjs` writes the environment-specific `config.json` and security headers before the build artifact is uploaded to Azure Static Web Apps. Manual runs can deploy either `dev` or `prd`.
+Start the `build-test-deploy` workflow manually from GitHub Actions and select `dev` or `prd`. Production deployments require `main`. After the checks pass, `scripts/write-config.mjs` writes the environment-specific `config.json` and security headers before the build artifact is uploaded to Azure Static Web Apps.
 
 ### Login modes
 
@@ -167,7 +167,7 @@ node -e "console.log(require('crypto').createHash('sha256').update(process.argv[
 | `npm run test:watch` | Run the tests in watch mode |
 | `npm run preview` | Serve the production build |
 
-The `build-test-deploy` workflow runs linting, type checking, tests, and a build on every PR and every push to `develop` and `main`.
+The `build-test-deploy` workflow runs linting, type checking, tests, and a build when manually triggered.
 
 ---
 
