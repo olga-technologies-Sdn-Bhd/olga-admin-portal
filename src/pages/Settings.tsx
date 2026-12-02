@@ -14,8 +14,9 @@ export function Settings() {
 
   return (
     <>
-      <PageHeader title="Settings" subtitle="Environment and connectivity" />
+      <PageHeader title="Company settings" subtitle="Company configuration and portal information" />
       <section className="card">
+        <div className="card-head"><h2>System information</h2></div>
         <div className="field"><label>Environment</label><span>{environment}</span></div>
         <div className="field"><label>Core API URL</label><code>{apiBaseUrl || `${__API_TARGET__.url} (${__API_TARGET__.name}, via dev proxy)`}</code></div>
         <div className="field"><label>Data source</label><span>{useMocks ? 'Mock data' : 'Live API'}</span></div>
@@ -27,7 +28,7 @@ export function Settings() {
         </div>
         <div className="field">
           <label>Authentication</label>
-          <span>{{ none: 'Disabled (local only)', basic: 'Fixed username/password (local/dev only)', entra: 'Microsoft Entra ID' }[auth.mode]}{user && `, signed in as ${user.username}`}</span>
+          <span>{{ none: 'Disabled (local/dev only)', basic: 'Fixed username/password (local/dev only)', entra: 'Microsoft Entra ID' }[auth.mode]}{user && `, signed in as ${user.username}`}</span>
         </div>
         <div className="field"><label>App version</label><code>{__APP_VERSION__}</code></div>
       </section>
