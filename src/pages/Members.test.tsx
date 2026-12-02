@@ -27,7 +27,7 @@ describe('Members', () => {
     renderMembers();
     expect(await screen.findByText('Aisha Khan')).toBeInTheDocument();
     await userEvent.type(screen.getByLabelText('Search members'), 'ben');
-    expect(screen.getByText('Ben Carter')).toBeInTheDocument();
+    expect(await screen.findByText('Ben Carter')).toBeInTheDocument();
     expect(screen.queryByText('Aisha Khan')).not.toBeInTheDocument();
   });
 
