@@ -30,7 +30,6 @@ const config = {
     authority: env.ADMIN_AUTH_AUTHORITY || '',
     clientId: env.ADMIN_AUTH_CLIENT_ID || '',
     apiScopes: (env.ADMIN_AUTH_API_SCOPES || '').split(/[\s,]+/).filter(Boolean),
-    requiredRole: env.ADMIN_AUTH_REQUIRED_ROLE || 'Olga.Admin',
   },
 };
 writeFileSync('dist/config.json', JSON.stringify(config, null, 2));

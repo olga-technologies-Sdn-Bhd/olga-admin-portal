@@ -7,6 +7,7 @@ import { AuthGate } from './auth/AuthGate';
 import { initAuth, login } from './auth/msal';
 import { config, loadConfig } from './config';
 import { Layout } from './components/Layout';
+import { AdminContextGate, CommunityBoundary, EntryRoute, PermissionBoundary, PlatformBoundary } from './admin/AdminContext';
 import { ConfirmProvider, ErrorBoundary, ToastProvider } from './components/feedback';
 import { applyTheme, storedTheme } from './components/ThemeToggle';
 import './styles.css';
@@ -20,6 +21,7 @@ const Events = page(() => import('./pages/Events'), 'Events');
 const Venues = page(() => import('./pages/Venues'), 'Venues');
 const Moderation = page(() => import('./pages/Moderation'), 'Moderation');
 const Privacy = page(() => import('./pages/Privacy'), 'Privacy');
+const Audit = page(() => import('./pages/Audit'), 'Audit');
 const Settings = page(() => import('./pages/Settings'), 'Settings');
 const SciGovernance = page(() => import('./pages/SciGovernance'), 'SciGovernance');
 const NotFound = page(() => import('./pages/NotFound'), 'NotFound');
@@ -76,24 +78,36 @@ async function bootstrap() {
             <ToastProvider>
               <ConfirmProvider>
                 <BrowserRouter>
+                  <AdminContextGate>
                   <Routes>
+                    <Route index element={<EntryRoute />} />
+                    <Route path="communities/:communityId" element={<CommunityBoundary />}>
                     <Route element={<Layout />}>
-                      <Route index element={<Dashboard />} />
-                      <Route path="members" element={<Members />} />
-                      <Route path="members/:id" element={<MemberDetails />} />
-                      <Route path="events" element={<Events />} />
-                      <Route path="events/:id" element={<EventDetails />} />
-                      <Route path="venues" element={<Venues />} />
-                      <Route path="moderation" element={<Moderation />} />
-                      <Route path="moderation/:id" element={<ModerationDetails />} />
-                      <Route path="privacy" element={<Privacy />} />
-                      <Route path="privacy/:id" element={<PrivacyDetails />} />
-                      <Route path="settings" element={<Settings />} />
-                      <Route path="sci" element={<SciGovernance />} />
-                      <Route path="sci/:id" element={<SciChangeDetails />} />
+                      <Route path="overview" element={<PermissionBoundary permission="STATS_READ"><Dashboard /></PermissionBoundary>} />
+                      <Route path="members" element={<PermissionBoundary permission="MEMBER_READ"><Members /></PermissionBoundary>} />
+                      <Route path="members/:id" element={<PermissionBoundary permission="MEMBER_READ"><MemberDetails /></PermissionBoundary>} />
+                      <Route path="events" element={<PermissionBoundary permission="EVENT_READ"><Events /></PermissionBoundary>} />
+                      <Route path="events/:id" element={<PermissionBoundary permission="EVENT_READ"><EventDetails /></PermissionBoundary>} />
+                      <Route path="venues" element={<PermissionBoundary permission="VENUE_READ"><Venues /></PermissionBoundary>} />
+                      <Route path="moderation" element={<PermissionBoundary permission="MODERATION_READ"><Moderation /></PermissionBoundary>} />
+                      <Route path="moderation/:id" element={<PermissionBoundary permission="MODERATION_READ"><ModerationDetails /></PermissionBoundary>} />
+                      <Route path="privacy" element={<PermissionBoundary permission="PRIVACY_READ"><Privacy /></PermissionBoundary>} />
+                      <Route path="privacy/:id" element={<PermissionBoundary permission="PRIVACY_READ"><PrivacyDetails /></PermissionBoundary>} />
+                      <Route path="audit" element={<PermissionBoundary permission="AUDIT_READ"><Audit /></PermissionBoundary>} />
+                      <Route path="settings" element={<PermissionBoundary permission="COMMUNITY_READ"><Settings /></PermissionBoundary>} />
                       <Route path="*" element={<NotFound />} />
                     </Route>
+                    </Route>
+                    <Route path="platform" element={<PlatformBoundary />}>
+                      <Route element={<Layout />}>
+                        <Route path="sci" element={<SciGovernance />} />
+                        <Route path="sci/:id" element={<SciChangeDetails />} />
+                        <Route path="system" element={<Settings />} />
+                      </Route>
+                    </Route>
+                    <Route path="*" element={<NotFound />} />
                   </Routes>
+                  </AdminContextGate>
                 </BrowserRouter>
               </ConfirmProvider>
             </ToastProvider>

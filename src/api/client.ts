@@ -24,6 +24,8 @@ function convertKeys(value: unknown, fn: (k: string) => string): unknown {
 interface RequestOptions {
   /** Strong entity tag returned with the latest resource representation. */
   ifMatch?: string;
+  /** Stable key for retries of one logical mutation. */
+  idempotencyKey?: string;
 }
 
 export async function request<T>(method: string, path: string, body?: unknown, options: RequestOptions = {}): Promise<T> {
@@ -31,7 +33,7 @@ export async function request<T>(method: string, path: string, body?: unknown, o
   const headers: Record<string, string> = { Accept: 'application/json' };
   if (body !== undefined) headers['Content-Type'] = 'application/json';
   // Olga.Core rejects /v1 writes without an idempotency key.
-  if (method !== 'GET') headers['Idempotency-Key'] = crypto.randomUUID();
+  if (method !== 'GET') headers['Idempotency-Key'] = options.idempotencyKey ?? crypto.randomUUID();
   if (options.ifMatch) headers['If-Match'] = options.ifMatch;
   const token = await getAccessToken();
   if (token) headers.Authorization = `Bearer ${token}`;
@@ -61,5 +63,10 @@ export async function request<T>(method: string, path: string, body?: unknown, o
     throw new ApiError(res.status, code, res.headers.get('X-Correlation-Id'));
   }
   if (res.status === 204) return undefined as T;
-  return convertKeys(await res.json(), toCamel) as T;
+  const value = convertKeys(await res.json(), toCamel) as T;
+  const etag = res.headers.get('ETag');
+  if (etag && value && typeof value === 'object' && !Array.isArray(value)) {
+    Object.assign(value, { etag });
+  }
+  return value;
 }

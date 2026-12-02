@@ -7,7 +7,7 @@ export type Environment = 'local' | 'dev' | 'staging' | 'production';
  * none  - no login (local/development only)
  * basic - single fixed username/password checked in the browser. NOT real security:
  *         anything shipped to the browser can be read. Allowed in local/dev only.
- * entra - Microsoft Entra ID sign-in with app-role check. Required in staging/production.
+ * entra - Microsoft Entra ID sign-in. Core is authoritative for roles and company access.
  */
 export type AuthMode = 'none' | 'basic' | 'entra';
 
@@ -24,8 +24,6 @@ export interface AuthConfig {
   clientId: string;
   /** Delegated scopes requested for Olga.Core, e.g. api://<api-client-id>/access_as_user */
   apiScopes: string[];
-  /** App role that must be present in the ID token's `roles` claim. Empty = any signed-in user. */
-  requiredRole: string;
 }
 
 export interface AppConfig {
@@ -44,7 +42,7 @@ const defaults: AppConfig = {
   requestTimeoutMs: 15_000,
   auth: {
     mode: 'none', username: '', passwordSha256: '', sessionMinutes: 480,
-    authority: '', clientId: '', apiScopes: [], requiredRole: 'Olga.Admin',
+    authority: '', clientId: '', apiScopes: [],
   },
 };
 

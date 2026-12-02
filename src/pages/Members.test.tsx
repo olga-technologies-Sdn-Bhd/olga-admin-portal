@@ -6,14 +6,18 @@ import { MemoryRouter } from 'react-router-dom';
 import { ConfirmProvider, ToastProvider } from '../components/feedback';
 import { setConfigForTests } from '../config';
 import { Members } from './Members';
+import { AdminContextGate } from '../admin/AdminContext';
 
 function renderMembers() {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(
+  const result = render(
     <QueryClientProvider client={qc}>
-      <MemoryRouter><ToastProvider><ConfirmProvider><Members /></ConfirmProvider></ToastProvider></MemoryRouter>
+      <MemoryRouter initialEntries={['/communities/olga/members']}>
+        <AdminContextGate><ToastProvider><ConfirmProvider><Members /></ConfirmProvider></ToastProvider></AdminContextGate>
+      </MemoryRouter>
     </QueryClientProvider>,
   );
+  return { ...result, qc };
 }
 
 describe('Members', () => {
@@ -38,5 +42,12 @@ describe('Members', () => {
 
     expect(await screen.findByText('Aisha Khan suspended')).toBeInTheDocument();
     expect(await within(row).findByRole('button', { name: 'Reinstate' })).toBeInTheDocument();
+  });
+
+  it('includes the company and filters in its query key', async () => {
+    const { qc } = renderMembers();
+    await screen.findByText('Aisha Khan');
+    expect(qc.getQueryCache().getAll().some((query) => query.queryKey[0] === 'members'
+      && query.queryKey[1] === 'olga' && typeof query.queryKey[2] === 'object')).toBe(true);
   });
 });

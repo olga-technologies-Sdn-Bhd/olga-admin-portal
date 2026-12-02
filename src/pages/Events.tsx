@@ -1,7 +1,8 @@
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useSearchParams } from 'react-router-dom';
 import { cancelEvent, createEvent, getEvents, getVenues, publishEvent, updateEvent } from '../api/admin';
+import { communityUrl, useAdminContext, useCommunity } from '../admin/AdminContext';
 import { EVENT_STATUSES, type AdminEvent, type EventInput, type EventStatus } from '../api/types';
 import { Pagination, usePagination } from '../components/Pagination';
 import { useConfirm, useToast } from '../components/feedback';
@@ -10,6 +11,8 @@ import { VenueForm } from './Venues';
 import { ActionMenu, Badge, FilterSummary, Modal, PageHeader, QueryState, SortableHeader, errorMessage, fmtDate, fromLocalInput, toLocalInput } from '../components/ui';
 
 export function Events() {
+  const community = useCommunity();
+  const { hasPermission } = useAdminContext();
   const qc = useQueryClient();
   const toast = useToast();
   const confirm = useConfirm();
@@ -19,11 +22,12 @@ export function Events() {
   const [sort, setSort] = useState<{ key: 'name' | 'startsAt' | 'attendeeCount' | 'status'; direction: 'asc' | 'desc' }>({ key: 'startsAt', direction: 'desc' });
   const [editing, setEditing] = useState<AdminEvent | null>(null);
   const creating = params.get('new') === '1';
-  const events = useQuery({ queryKey: ['events'], queryFn: getEvents });
+  const filters = { search, status, sort };
+  const events = useQuery({ queryKey: ['events', community.communityId, filters], queryFn: () => getEvents(community.communityId) });
 
-  const refresh = () => { qc.invalidateQueries({ queryKey: ['events'] }); qc.invalidateQueries({ queryKey: ['stats'] }); };
+  const refresh = () => { qc.invalidateQueries({ queryKey: ['events', community.communityId] }); qc.invalidateQueries({ queryKey: ['stats', community.communityId] }); };
   const transition = useMutation({
-    mutationFn: ({ e, action }: { e: AdminEvent; action: 'publish' | 'cancel' }) => (action === 'publish' ? publishEvent : cancelEvent)(e.eventId, e.etag),
+    mutationFn: ({ e, action }: { e: AdminEvent; action: 'publish' | 'cancel' }) => (action === 'publish' ? publishEvent : cancelEvent)(community.communityId, e.eventId, e.etag),
     onSuccess: (_, { e, action }) => { toast('success', `${e.name} ${action === 'publish' ? 'published' : 'cancelled'}`); refresh(); },
     onError: (err) => toast('error', `Update failed: ${errorMessage(err)}`),
   });
@@ -53,7 +57,7 @@ export function Events() {
   return (
     <>
       <PageHeader title="Events" subtitle="Create, publish and manage networking events"
-        actions={<button className="btn btn-primary" onClick={() => setParams({ new: '1' })}><Icon name="plus" /> New event</button>} />
+        actions={hasPermission('EVENT_MANAGE') && <button className="btn btn-primary" onClick={() => setParams({ new: '1' })}><Icon name="plus" /> New event</button>} />
       <section className="card">
         <div className="toolbar">
           <input type="search" aria-label="Search events" placeholder="Search by name or venue" value={search} onChange={(e) => setSearch(e.target.value)} />
@@ -91,12 +95,12 @@ export function Events() {
                       <td><Badge value={e.status} /></td>
                       <td>
                         <div className="row-actions">
-                          <Link className="btn btn-sm" to={`/events/${encodeURIComponent(e.eventId)}`}><Icon name="eye" /> View</Link>
-                          <ActionMenu label={`Actions for ${e.name}`}>
+                          <Link className="btn btn-sm" to={communityUrl(community.communityId, `events/${encodeURIComponent(e.eventId)}`)}><Icon name="eye" /> View</Link>
+                          {hasPermission('EVENT_MANAGE') && <ActionMenu label={`Actions for ${e.name}`}>
                             {editable && <button className="btn btn-sm" onClick={() => setEditing(e)}><Icon name="edit" /> Edit</button>}
                             {e.status === 'DRAFT' && <button className="btn btn-sm btn-primary" disabled={pending} onClick={() => void publish(e)}><Icon name="send" /> {pending ? 'Publishing…' : 'Publish'}</button>}
                             {editable && <button className="btn btn-sm btn-danger" disabled={pending} onClick={() => void cancel(e)}><Icon name="ban" /> {pending ? 'Updating…' : 'Cancel'}</button>}
-                          </ActionMenu>
+                          </ActionMenu>}
                         </div>
                       </td>
                     </tr>
@@ -108,13 +112,14 @@ export function Events() {
         )}
         <Pagination {...pager} />
       </section>
-      {(creating || editing) && <EventForm event={editing} onClose={closeForm} onSaved={refresh} />}
+      {hasPermission('EVENT_MANAGE') && (creating || editing) && <EventForm event={editing} onClose={closeForm} onSaved={refresh} />}
     </>
   );
 }
 function EventForm({ event, onClose, onSaved }: { event: AdminEvent | null; onClose: () => void; onSaved: () => void }) {
+  const community = useCommunity();
   const toast = useToast();
-  const venues = useQuery({ queryKey: ['venues'], queryFn: getVenues });
+  const venues = useQuery({ queryKey: ['venues', community.communityId, {}], queryFn: () => getVenues(community.communityId) });
   const [form, setForm] = useState(() => {
     // New events default to 09:00-17:00 one week out.
     const start = new Date(Date.now() + 7 * 86_400_000); start.setHours(9, 0, 0, 0);
@@ -129,10 +134,16 @@ function EventForm({ event, onClose, onSaved }: { event: AdminEvent | null; onCl
   });
   const [error, setError] = useState<string | null>(null);
   const [addingVenue, setAddingVenue] = useState(false);
+  const createRequest = useRef({ fingerprint: '', key: crypto.randomUUID() });
   const set = <K extends keyof typeof form>(k: K, v: (typeof form)[K]) => setForm((f) => ({ ...f, [k]: v }));
 
   const save = useMutation({
-    mutationFn: ({ input, publish }: { input: EventInput; publish: boolean }) => (event ? updateEvent(event.eventId, input, event.etag) : createEvent(input, publish)),
+    mutationFn: ({ input, publish }: { input: EventInput; publish: boolean }) => {
+      if (event) return updateEvent(community.communityId, event.eventId, input, event.etag);
+      const fingerprint = JSON.stringify({ input, publish });
+      if (createRequest.current.fingerprint !== fingerprint) createRequest.current = { fingerprint, key: crypto.randomUUID() };
+      return createEvent(community.communityId, input, publish, createRequest.current.key);
+    },
     onSuccess: (saved, { publish }) => {
       toast('success', event ? `${saved.name} updated` : `${saved.name} ${publish ? 'published' : 'saved as draft'}`);
       onSaved();

@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { getMembers, setMemberStatus } from '../api/admin';
+import { communityUrl, useAdminContext, useCommunity } from '../admin/AdminContext';
 import { PROFILE_STATUSES, type AdminMember, type ProfileStatus } from '../api/types';
 import { Pagination, usePagination } from '../components/Pagination';
 import { useConfirm, useToast } from '../components/feedback';
@@ -10,19 +11,21 @@ import { Badge, FilterSummary, PageHeader, QueryState, SortableHeader, errorMess
 const verb: Record<ProfileStatus, string> = { ACTIVE: 'reinstated', HIDDEN: 'suspended', DRAFT: 'moved to draft', PENDING_REVIEW: 'sent for review' };
 
 export function Members() {
+  const community = useCommunity();
+  const { hasPermission } = useAdminContext();
   const qc = useQueryClient();
   const toast = useToast();
   const confirm = useConfirm();
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('');
   const [sort, setSort] = useState<{ key: 'displayName' | 'roleCategory' | 'completenessScore' | 'profileStatus' | 'createdAt'; direction: 'asc' | 'desc' }>({ key: 'createdAt', direction: 'desc' });
-  const members = useQuery({ queryKey: ['members'], queryFn: getMembers });
+  const members = useQuery({ queryKey: ['members', community.communityId, { search, status }], queryFn: () => getMembers(community.communityId) });
   const update = useMutation({
-    mutationFn: ({ m, s }: { m: AdminMember; s: ProfileStatus }) => setMemberStatus(m.memberId, s, m.etag),
+    mutationFn: ({ m, s }: { m: AdminMember; s: ProfileStatus }) => setMemberStatus(community.communityId, m.memberId, s, m.etag),
     onSuccess: (_, { m, s }) => {
       toast('success', `${m.displayName} ${verb[s]}`);
-      qc.invalidateQueries({ queryKey: ['members'] });
-      qc.invalidateQueries({ queryKey: ['stats'] });
+      qc.invalidateQueries({ queryKey: ['members', community.communityId] });
+      qc.invalidateQueries({ queryKey: ['stats', community.communityId] });
     },
     onError: (e) => toast('error', `Update failed: ${errorMessage(e)}`),
   });
@@ -80,17 +83,17 @@ export function Members() {
                 {pageRows.map((m) => {
                   const pending = update.isPending && update.variables?.m.memberId === m.memberId;
                   return <tr key={m.memberId}>
-                    <td><Link className="record-link" to={`/members/${encodeURIComponent(m.memberId)}`}><strong>{m.displayName || '(no name yet)'}</strong></Link><span className="sub">{m.memberId}</span></td>
+                    <td><Link className="record-link" to={communityUrl(community.communityId, `members/${encodeURIComponent(m.memberId)}`)}><strong>{m.displayName || '(no name yet)'}</strong></Link><span className="sub">{m.memberId}</span></td>
                     <td>{m.roleCategory ?? '—'}<span className="sub">{m.headline}</span></td>
                     <td><span className="progress"><span style={{ width: `${m.completenessScore}%` }} /></span>{Math.round(m.completenessScore)}%</td>
                     <td><Badge value={m.profileStatus} /></td>
                     <td>{fmtDate(m.createdAt)}</td>
                     <td>
                       <div className="row-actions">
-                        {m.profileStatus === 'PENDING_REVIEW' && <button className="btn btn-sm btn-primary" disabled={pending} onClick={() => update.mutate({ m, s: 'ACTIVE' })}>{pending ? 'Approving…' : 'Approve'}</button>}
-                        {m.profileStatus === 'HIDDEN'
+                        {hasPermission('MEMBER_MANAGE') && m.profileStatus === 'PENDING_REVIEW' && <button className="btn btn-sm btn-primary" disabled={pending} onClick={() => update.mutate({ m, s: 'ACTIVE' })}>{pending ? 'Approving…' : 'Approve'}</button>}
+                        {hasPermission('MEMBER_MANAGE') && (m.profileStatus === 'HIDDEN'
                           ? <button className="btn btn-sm" disabled={pending} onClick={() => update.mutate({ m, s: 'ACTIVE' })}>{pending ? 'Reinstating…' : 'Reinstate'}</button>
-                          : <button className="btn btn-sm btn-danger" disabled={pending} onClick={() => void suspend(m)}>{pending ? 'Suspending…' : 'Suspend'}</button>}
+                          : <button className="btn btn-sm btn-danger" disabled={pending} onClick={() => void suspend(m)}>{pending ? 'Suspending…' : 'Suspend'}</button>)}
                       </div>
                     </td>
                   </tr>;
