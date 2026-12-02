@@ -1,18 +1,10 @@
-import { createContext, useContext, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Navigate, Outlet, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { getAdminContext } from '../api/admin';
-import type { AdminCommunity, AdminContext as AdminContextValue } from '../api/types';
+import type { AdminContext as AdminContextValue } from '../api/types';
 import { QueryState } from '../components/ui';
-
-interface PortalAdminState {
-  context: AdminContextValue;
-  community: AdminCommunity | null;
-  hasPermission: (permission: string) => boolean;
-  switchCommunity: (communityId: string) => Promise<void>;
-}
-
-const PortalAdminContext = createContext<PortalAdminState | null>(null);
+import { PortalAdminContext, useAdminContext } from './adminContextState';
 
 export function AdminContextGate({ children }: { children: ReactNode }) {
   const query = useQuery({ queryKey: ['admin-context'], queryFn: getAdminContext, staleTime: 60_000 });
@@ -89,18 +81,3 @@ export function PlatformBoundary() {
 export function PermissionBoundary({ permission, children }: { permission: string; children: ReactNode }) {
   return useAdminContext().hasPermission(permission) ? children : <AccessDenied message="You do not have permission to view this section." />;
 }
-
-export function useAdminContext() {
-  const value = useContext(PortalAdminContext);
-  if (!value) throw new Error('useAdminContext must be used inside AdminContextGate');
-  return value;
-}
-
-export function useCommunity() {
-  const value = useAdminContext();
-  if (!value.community) throw new Error('A company-scoped route is required');
-  return value.community;
-}
-
-export const communityUrl = (communityId: string, path: string) =>
-  `/communities/${encodeURIComponent(communityId)}/${path.replace(/^\//, '')}`;

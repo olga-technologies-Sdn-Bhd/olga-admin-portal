@@ -2,7 +2,7 @@ import { useRef, useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useSearchParams } from 'react-router-dom';
 import { cancelEvent, createEvent, getEvents, getVenues, publishEvent, updateEvent } from '../api/admin';
-import { communityUrl, useAdminContext, useCommunity } from '../admin/AdminContext';
+import { communityUrl, useAdminContext, useCommunity } from '../admin/adminContextState';
 import { EVENT_STATUSES, type AdminEvent, type EventInput, type EventStatus } from '../api/types';
 import { Pagination, usePagination } from '../components/Pagination';
 import { useConfirm, useToast } from '../components/feedback';

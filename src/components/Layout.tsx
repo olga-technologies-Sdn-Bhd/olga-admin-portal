@@ -1,6 +1,6 @@
 import { Suspense } from 'react';
 import { NavLink, Outlet } from 'react-router-dom';
-import { communityUrl, useAdminContext } from '../admin/AdminContext';
+import { communityUrl, useAdminContext } from '../admin/adminContextState';
 import { useAuth } from '../auth/AuthGate';
 import { config } from '../config';
 import { ErrorBoundary } from './feedback';

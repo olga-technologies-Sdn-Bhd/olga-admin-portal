@@ -6,7 +6,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AdminContext } from '../api/types';
 import { Layout } from '../components/Layout';
 import { setConfigForTests } from '../config';
-import { AdminContextGate, CommunityBoundary, EntryRoute, useAdminContext } from './AdminContext';
+import { AdminContextGate, CommunityBoundary, EntryRoute } from './AdminContext';
+import { useAdminContext } from './adminContextState';
 
 let adminContext: AdminContext;
 vi.mock('../api/admin', () => ({ getAdminContext: () => Promise.resolve(adminContext) }));

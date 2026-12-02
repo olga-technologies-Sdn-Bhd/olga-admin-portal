@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '../auth/AuthGate';
-import { useAdminContext } from '../admin/AdminContext';
+import { useAdminContext } from '../admin/adminContextState';
 import { config } from '../config';
 import { PageHeader } from '../components/ui';
 

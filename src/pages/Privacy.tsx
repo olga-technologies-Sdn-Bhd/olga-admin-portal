@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { getPrivacyRequests, setPrivacyRequestStatus } from '../api/admin';
-import { communityUrl, useAdminContext, useCommunity } from '../admin/AdminContext';
+import { communityUrl, useAdminContext, useCommunity } from '../admin/adminContextState';
 import type { PrivacyRequest, PrivacyStatus } from '../api/types';
 import { Pagination, usePagination } from '../components/Pagination';
 import { useConfirm, useToast } from '../components/feedback';

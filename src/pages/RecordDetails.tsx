@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
 import { checkInAttendee, getAttendees, getEvents, getMembers, getPrivacyRequests, getReports, getSciApprovals } from '../api/admin';
-import { communityUrl, useAdminContext, useCommunity } from '../admin/AdminContext';
+import { communityUrl, useAdminContext, useCommunity } from '../admin/adminContextState';
 import { useToast } from '../components/feedback';
 import { Badge, PageHeader, QueryState, errorMessage, fmtDate } from '../components/ui';
 

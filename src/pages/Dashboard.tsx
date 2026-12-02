@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { getDashboardStats, getEvents } from '../api/admin';
-import { communityUrl, useAdminContext, useCommunity } from '../admin/AdminContext';
+import { communityUrl, useAdminContext, useCommunity } from '../admin/adminContextState';
 import { Icon } from '../components/icons';
 import { Badge, PageHeader, QueryState, StatCard, fmtDate, useNow } from '../components/ui';
 

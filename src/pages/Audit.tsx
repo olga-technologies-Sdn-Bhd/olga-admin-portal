@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { getAuditEvents } from '../api/admin';
-import { useCommunity } from '../admin/AdminContext';
+import { useCommunity } from '../admin/adminContextState';
 import { PageHeader, QueryState, fmtDate } from '../components/ui';
 
 export function Audit() {
