@@ -34,15 +34,33 @@ const ConfirmContext = createContext<(o: ConfirmOptions) => Promise<boolean>>(as
 
 export function ConfirmProvider({ children }: { children: ReactNode }) {
   const [pending, setPending] = useState<Pending | null>(null);
+  const pendingRef = useRef<Pending | null>(null);
   const dialogRef = useRef<HTMLDialogElement>(null);
-  const confirm = useCallback((o: ConfirmOptions) => new Promise<boolean>((resolve) => setPending({ ...o, resolve })), []);
+  const confirm = useCallback((options: ConfirmOptions) => {
+    if (pendingRef.current) return Promise.resolve(false);
+    return new Promise<boolean>((resolve) => {
+      const next = { ...options, resolve };
+      pendingRef.current = next;
+      setPending(next);
+    });
+  }, []);
+
+  useEffect(() => () => {
+    pendingRef.current?.resolve(false);
+    pendingRef.current = null;
+  }, []);
 
   useEffect(() => {
     const d = dialogRef.current;
     if (pending && d && !d.open) d.showModal?.();
   }, [pending]);
 
-  const close = (ok: boolean) => { pending?.resolve(ok); dialogRef.current?.close?.(); setPending(null); };
+  const close = (ok: boolean) => {
+    pendingRef.current?.resolve(ok);
+    pendingRef.current = null;
+    dialogRef.current?.close?.();
+    setPending(null);
+  };
 
   return (
     <ConfirmContext.Provider value={confirm}>

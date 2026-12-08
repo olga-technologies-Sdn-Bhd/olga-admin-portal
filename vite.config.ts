@@ -27,7 +27,6 @@ export default defineConfig(({ mode }) => {
       __API_TARGET__: JSON.stringify({ name: apiTarget, url: target }),
     },
     server: { port: 5173, proxy },
-    build: { sourcemap: 'hidden' },
     test: {
       environment: 'jsdom',
       setupFiles: ['./src/test/setup.ts'],

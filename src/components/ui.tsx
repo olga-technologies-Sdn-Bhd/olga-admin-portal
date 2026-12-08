@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { ApiError } from '../api/client';
 import { Icon, type IconName } from './icons';
 
@@ -85,7 +85,15 @@ export function ActionMenu({ label = 'More actions', children }: { label?: strin
 }
 
 export function errorMessage(error: unknown): string {
-  if (error instanceof ApiError) return `${error.code.replace(/_/g, ' ').toLowerCase()}${error.correlationId ? ` (ref ${error.correlationId})` : ''}`;
+  if (error instanceof ApiError) {
+    const message = error.status === 401 ? 'Your session has expired. Sign in again.'
+      : error.status === 403 ? 'You do not have permission for this action.'
+        : error.status === 404 ? 'This resource is unavailable.'
+          : error.status === 409 ? 'This change conflicts with the current resource state.'
+            : error.status === 412 ? 'This resource changed. Refresh it and review the latest version.'
+              : error.code.replace(/_/g, ' ').toLowerCase();
+    return `${message}${error.correlationId ? ` (ref ${error.correlationId})` : ''}`;
+  }
   return error instanceof Error ? error.message : String(error);
 }
 
@@ -100,13 +108,14 @@ export function useNow() {
 
 /** Native <dialog> modal with a title bar. Rendered only while open. */
 export function Modal({ title, subtitle, onClose, wide, children }: { title: string; subtitle?: string; onClose: () => void; wide?: boolean; children: ReactNode }) {
+  const titleId = useId();
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => { const d = ref.current; if (d && !d.open) d.showModal?.(); }, []);
   return (
-    <dialog ref={ref} className={`dialog${wide ? ' wide' : ''}`} onCancel={(e) => { e.preventDefault(); onClose(); }} aria-labelledby="modal-title">
+    <dialog ref={ref} className={`dialog${wide ? ' wide' : ''}`} onCancel={(e) => { e.preventDefault(); onClose(); }} aria-labelledby={titleId}>
       <div className="dialog-head">
         <div>
-          <h2 id="modal-title">{title}</h2>
+          <h2 id={titleId}>{title}</h2>
           {subtitle && <span className="muted">{subtitle}</span>}
         </div>
         <button type="button" className="icon-btn" onClick={onClose} aria-label="Close"><Icon name="x" /></button>
@@ -121,5 +130,3 @@ export const toLocalInput = (iso: string) => {
   const d = new Date(iso);
   return new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
 };
-/** <input type="datetime-local"> value -> ISO instant with offset. */
-export const fromLocalInput = (value: string) => new Date(value).toISOString();

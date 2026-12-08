@@ -1,20 +1,33 @@
 import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '../auth/AuthGate';
+import { useAdminContext } from '../admin/adminContextState';
 import { config } from '../config';
 import { PageHeader } from '../components/ui';
 
 export function Settings() {
   const { environment, apiBaseUrl, useMocks, auth } = config();
   const { user } = useAuth();
+  const { context, community } = useAdminContext();
   const health = useQuery({
     queryKey: ['health'],
     queryFn: async () => (await fetch(`${apiBaseUrl}/ready`, { signal: AbortSignal.timeout(5000) })).ok,
     retry: false,
+    enabled: !community && context.isPlatformAdmin,
   });
+
+  if (community) return <>
+    <PageHeader title="Company settings" subtitle="Company information" />
+    <section className="card">
+      <div className="field"><label>Company</label><strong>{community.name}</strong></div>
+      <div className="field"><label>Company ID</label><code>{community.communityId}</code></div>
+      <div className="field"><label>Status</label><span>{community.status}</span></div>
+      <div className="field"><label>Default locale</label><span>{community.defaultLocale}</span></div>
+    </section>
+  </>;
 
   return (
     <>
-      <PageHeader title="Company settings" subtitle="Company configuration and portal information" />
+      <PageHeader title="System" subtitle="OL-GA platform configuration and portal information" />
       <section className="card">
         <div className="card-head"><h2>System information</h2></div>
         <div className="field"><label>Environment</label><span>{environment}</span></div>

@@ -16,7 +16,8 @@ const toSnake = (s: string) => s.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`)
 function convertKeys(value: unknown, fn: (k: string) => string): unknown {
   if (Array.isArray(value)) return value.map((v) => convertKeys(v, fn));
   if (value && typeof value === 'object') {
-    return Object.fromEntries(Object.entries(value).map(([k, v]) => [fn(k), convertKeys(v, fn)]));
+    // SCI's payload is an opaque, hashed JSON document with its own schema.
+    return Object.fromEntries(Object.entries(value).map(([k, v]) => [fn(k), k === 'payload' ? v : convertKeys(v, fn)]));
   }
   return value;
 }
@@ -24,6 +25,8 @@ function convertKeys(value: unknown, fn: (k: string) => string): unknown {
 interface RequestOptions {
   /** Strong entity tag returned with the latest resource representation. */
   ifMatch?: string;
+  /** Stable key for retries of one logical mutation. */
+  idempotencyKey?: string;
 }
 
 export async function request<T>(method: string, path: string, body?: unknown, options: RequestOptions = {}): Promise<T> {
@@ -31,9 +34,10 @@ export async function request<T>(method: string, path: string, body?: unknown, o
   const headers: Record<string, string> = { Accept: 'application/json' };
   if (body !== undefined) headers['Content-Type'] = 'application/json';
   // Olga.Core rejects /v1 writes without an idempotency key.
-  if (method !== 'GET') headers['Idempotency-Key'] = crypto.randomUUID();
+  if (method !== 'GET') headers['Idempotency-Key'] = options.idempotencyKey ?? crypto.randomUUID();
   if (options.ifMatch) headers['If-Match'] = options.ifMatch;
   const token = await getAccessToken();
+  if (config().auth.mode === 'entra' && !token) throw new ApiError(0, 'SIGN_IN_REQUIRED', null);
   if (token) headers.Authorization = `Bearer ${token}`;
 
   let res: Response;
@@ -56,10 +60,16 @@ export async function request<T>(method: string, path: string, body?: unknown, o
           : 'REQUEST_FAILED';
     try {
       const err = await res.json();
-      code = err.code ?? err.error ?? code;
+      const candidate = err?.code ?? err?.error;
+      if (typeof candidate === 'string' && candidate) code = candidate;
     } catch { /* non-JSON error body */ }
     throw new ApiError(res.status, code, res.headers.get('X-Correlation-Id'));
   }
   if (res.status === 204) return undefined as T;
-  return convertKeys(await res.json(), toCamel) as T;
+  const value = convertKeys(await res.json(), toCamel) as T;
+  const etag = res.headers.get('ETag');
+  if (etag && value && typeof value === 'object' && !Array.isArray(value)) {
+    Object.assign(value, { etag });
+  }
+  return value;
 }

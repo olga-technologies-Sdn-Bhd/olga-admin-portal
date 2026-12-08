@@ -1,32 +1,34 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
-import { getReports, setReportStatus, suspendReportedMember } from '../api/admin';
+import { getReports, setReportStatus } from '../api/admin';
+import { communityUrl, useAdminContext, useCommunity } from '../admin/adminContextState';
 import type { ModerationReport, ReportStatus } from '../api/types';
 import { Pagination, usePagination } from '../components/Pagination';
 import { useConfirm, useToast } from '../components/feedback';
 import { Badge, PageHeader, QueryState, errorMessage, fmtDate } from '../components/ui';
 
 export function Moderation() {
+  const community = useCommunity();
+  const { hasPermission } = useAdminContext();
   const qc = useQueryClient();
   const toast = useToast();
   const confirm = useConfirm();
   const [filter, setFilter] = useState<'active' | 'all'>('active');
-  const reports = useQuery({ queryKey: ['reports'], queryFn: getReports });
-  const refresh = () => ['reports', 'stats', 'members'].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
+  const reports = useQuery({ queryKey: ['reports', community.communityId], queryFn: () => getReports(community.communityId) });
+  const refresh = () => ['reports', 'stats', 'members'].forEach((k) => qc.invalidateQueries({ queryKey: [k, community.communityId] }));
   const update = useMutation({
-    mutationFn: ({ r, s, suspend }: { r: ModerationReport; s: ReportStatus; suspend?: boolean }) => suspend
-      ? suspendReportedMember(r.reportId, r.etag)
-      : setReportStatus(r.reportId, s, r.etag),
-    onSuccess: (_, { r, s, suspend }) => { toast('success', suspend ? `${name(r)} suspended and report actioned` : `Report marked ${s.toLowerCase()}`); refresh(); },
+    mutationFn: ({ r, s }: { r: ModerationReport; s: ReportStatus }) =>
+      setReportStatus(community.communityId, r.reportId, s, r.etag),
+    onSuccess: (_, { s }) => { toast('success', `Report marked ${s.toLowerCase()}`); refresh(); },
     onError: (e) => toast('error', `Update failed: ${errorMessage(e)}`),
   });
   const rows = (reports.data ?? []).filter((r) => filter === 'all' || r.status === 'OPEN' || r.status === 'TRIAGED');
   const { pageRows, ...pager } = usePagination(rows);
 
-  const suspend = async (r: ModerationReport) => {
-    const ok = await confirm({ title: `Suspend ${name(r)}?`, message: 'The member is hidden and removed from live events, and this report is marked actioned.', confirmLabel: 'Suspend member', danger: true });
-    if (ok) update.mutate({ r, s: 'ACTIONED', suspend: true });
+  const markActioned = async (r: ModerationReport) => {
+    const ok = await confirm({ title: 'Mark report actioned?', message: `The moderation report on ${name(r)} will be marked actioned. Member status can be managed separately from Members.`, confirmLabel: 'Mark actioned' });
+    if (ok) update.mutate({ r, s: 'ACTIONED' });
   };
   const close = async (r: ModerationReport) => {
     const ok = await confirm({ title: 'Close without action?', message: `The report on ${name(r)} will be closed and no action taken.`, confirmLabel: 'Close report' });
@@ -55,7 +57,7 @@ export function Moderation() {
                   const pending = update.isPending && update.variables?.r.reportId === r.reportId;
                   return (
                     <tr key={r.reportId}>
-                      <td><Link className="record-link" to={`/moderation/${encodeURIComponent(r.reportId)}`}><strong>{name(r)}</strong></Link><span className="sub">{r.subjectMemberId ?? '—'}</span></td>
+                      <td><Link className="record-link" to={communityUrl(community.communityId, `moderation/${encodeURIComponent(r.reportId)}`)}><strong>{name(r)}</strong></Link><span className="sub">{r.subjectMemberId ?? '—'}</span></td>
                       <td>{r.sourceType.replace(/_/g, ' ').toLowerCase()}</td>
                       <td>{r.resourceType?.toLowerCase() ?? '—'}<span className="sub">{r.resourceId}</span></td>
                       <td><Badge value={r.priority} /></td>
@@ -63,9 +65,9 @@ export function Moderation() {
                       <td><Badge value={r.status} /></td>
                       <td>
                         <div className="row-actions">
-                          {r.status === 'OPEN' && <button className="btn btn-sm" disabled={pending} onClick={() => update.mutate({ r, s: 'TRIAGED' })}>{pending ? 'Updating…' : 'Triage'}</button>}
-                          {open && r.subjectMemberId && <button className="btn btn-sm btn-danger" disabled={pending} onClick={() => void suspend(r)}>{pending ? 'Updating…' : 'Suspend member'}</button>}
-                          {open && <button className="btn btn-sm" disabled={pending} onClick={() => void close(r)}>{pending ? 'Updating…' : 'Close'}</button>}
+                          {hasPermission('MODERATION_MANAGE') && r.status === 'OPEN' && <button className="btn btn-sm" disabled={pending} onClick={() => update.mutate({ r, s: 'TRIAGED' })}>{pending ? 'Updating…' : 'Triage'}</button>}
+                          {hasPermission('MODERATION_MANAGE') && open && <button className="btn btn-sm" disabled={pending} onClick={() => void markActioned(r)}>{pending ? 'Updating…' : 'Mark actioned'}</button>}
+                          {hasPermission('MODERATION_MANAGE') && open && <button className="btn btn-sm" disabled={pending} onClick={() => void close(r)}>{pending ? 'Updating…' : 'Close'}</button>}
                         </div>
                       </td>
                     </tr>

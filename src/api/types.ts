@@ -9,6 +9,31 @@ export interface Versioned {
   etag: string;
 }
 
+export interface AdminCommunity {
+  communityId: string;
+  name: string;
+  status: 'ACTIVE' | string;
+  defaultLocale: string;
+}
+
+export interface AdminContext {
+  actorId: string;
+  displayName: string;
+  isPlatformAdmin: boolean;
+  roles: string[];
+  permissions: string[];
+  communities: AdminCommunity[];
+}
+
+export interface AuditEvent {
+  auditEventId: number;
+  action: string;
+  actorId: string | null;
+  resourceType: string | null;
+  resourceId: string | null;
+  occurredAt: string;
+}
+
 export interface AdminMember extends Versioned {
   memberId: string;
   displayName: string;
@@ -33,6 +58,7 @@ export interface AdminEvent extends Versioned {
   endsAt: string;
   status: EventStatus;
   liveModeEnabled: boolean;
+  checkInRequired: boolean;
   venueId: string | null;
   venue: string | null;
   attendeeCount: number;

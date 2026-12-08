@@ -6,14 +6,18 @@ import { MemoryRouter } from 'react-router-dom';
 import { ConfirmProvider, ToastProvider } from '../components/feedback';
 import { setConfigForTests } from '../config';
 import { Members } from './Members';
+import { AdminContextGate } from '../admin/AdminContext';
 
 function renderMembers() {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(
+  const result = render(
     <QueryClientProvider client={qc}>
-      <MemoryRouter><ToastProvider><ConfirmProvider><Members /></ConfirmProvider></ToastProvider></MemoryRouter>
+      <MemoryRouter initialEntries={['/communities/olga/members']}>
+        <AdminContextGate><ToastProvider><ConfirmProvider><Members /></ConfirmProvider></ToastProvider></AdminContextGate>
+      </MemoryRouter>
     </QueryClientProvider>,
   );
+  return { ...result, qc };
 }
 
 describe('Members', () => {
@@ -23,7 +27,7 @@ describe('Members', () => {
     renderMembers();
     expect(await screen.findByText('Aisha Khan')).toBeInTheDocument();
     await userEvent.type(screen.getByLabelText('Search members'), 'ben');
-    expect(screen.getByText('Ben Carter')).toBeInTheDocument();
+    expect(await screen.findByText('Ben Carter')).toBeInTheDocument();
     expect(screen.queryByText('Aisha Khan')).not.toBeInTheDocument();
   });
 
@@ -38,5 +42,13 @@ describe('Members', () => {
 
     expect(await screen.findByText('Aisha Khan suspended')).toBeInTheDocument();
     expect(await within(row).findByRole('button', { name: 'Reinstate' })).toBeInTheDocument();
+  });
+
+  it('reuses the company member query when filtering locally', async () => {
+    const { qc } = renderMembers();
+    await screen.findByText('Aisha Khan');
+    await userEvent.type(screen.getByLabelText('Search members'), 'ben');
+    expect(qc.getQueryCache().findAll({ queryKey: ['members'] }).map((query) => query.queryKey))
+      .toEqual([['members', 'olga']]);
   });
 });

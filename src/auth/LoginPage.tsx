@@ -6,7 +6,7 @@ import { basicLogin, type BasicSession } from './basic';
 
 type Props =
   | { mode: 'basic'; onBasicLogin: (s: BasicSession) => void }
-  | { mode: 'entra'; onEntraLogin: () => void };
+  | { mode: 'entra'; onEntraLogin: () => Promise<void> };
 
 export function LoginPage(props: Props) {
   const [username, setUsername] = useState('');
@@ -20,13 +20,27 @@ export function LoginPage(props: Props) {
     if (props.mode !== 'basic') return;
     setBusy(true);
     setError(null);
-    const result = await basicLogin(username, password);
+    const result = await basicLogin(username, password).catch(() => null);
     setBusy(false);
+    if (!result) { setError('Sign-in could not start. Please try again.'); return; }
     if (result.ok) { props.onBasicLogin(result.session); return; }
     setPassword('');
     setError(result.reason === 'locked'
       ? `Too many failed attempts. Try again in ${Math.ceil((result.retryInMs ?? 0) / 1000)} seconds.`
       : 'Incorrect username or password.');
+  };
+
+  const signInWithMicrosoft = async () => {
+    if (props.mode !== 'entra') return;
+    setBusy(true);
+    setError(null);
+    try {
+      await props.onEntraLogin();
+    } catch {
+      setError('Microsoft sign-in could not start. Please try again.');
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
@@ -52,7 +66,10 @@ export function LoginPage(props: Props) {
         </div>
 
         {props.mode === 'entra' ? (
-          <button className="btn btn-primary btn-block" onClick={props.onEntraLogin}>Sign in with Microsoft</button>
+          <>
+            {error && <p className="form-error" role="alert">{error}</p>}
+            <button className="btn btn-primary btn-block" disabled={busy} onClick={() => void signInWithMicrosoft()}>Sign in with Microsoft</button>
+          </>
         ) : (
           <form className="login-form" onSubmit={submit} noValidate>
             <label htmlFor="username">Username</label>

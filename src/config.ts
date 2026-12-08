@@ -7,7 +7,7 @@ export type Environment = 'local' | 'dev' | 'staging' | 'production';
  * none  - no login (local/development only)
  * basic - single fixed username/password checked in the browser. NOT real security:
  *         anything shipped to the browser can be read. Allowed in local/dev only.
- * entra - Microsoft Entra ID sign-in with app-role check. Required in staging/production.
+ * entra - Microsoft Entra ID sign-in. Core is authoritative for roles and company access.
  */
 export type AuthMode = 'none' | 'basic' | 'entra';
 
@@ -24,8 +24,6 @@ export interface AuthConfig {
   clientId: string;
   /** Delegated scopes requested for Olga.Core, e.g. api://<api-client-id>/access_as_user */
   apiScopes: string[];
-  /** App role that must be present in the ID token's `roles` claim. Empty = any signed-in user. */
-  requiredRole: string;
 }
 
 export interface AppConfig {
@@ -44,11 +42,22 @@ const defaults: AppConfig = {
   requestTimeoutMs: 15_000,
   auth: {
     mode: 'none', username: '', passwordSha256: '', sessionMinutes: 480,
-    authority: '', clientId: '', apiScopes: [], requiredRole: 'Olga.Admin',
+    authority: '', clientId: '', apiScopes: [],
   },
 };
 
 let current: AppConfig | null = null;
+
+function isHttpUrl(value: string, allowHttp: boolean) {
+  if (typeof value !== 'string' || !/^https?:\/\//i.test(value)) return false;
+  try {
+    const url = new URL(value);
+    return (url.protocol === 'https:' || (allowHttp && url.protocol === 'http:'))
+      && !url.username && !url.password && !url.search && !url.hash;
+  } catch {
+    return false;
+  }
+}
 
 export function config(): AppConfig {
   if (!current) throw new Error('Config accessed before loadConfig() completed');
@@ -60,9 +69,14 @@ export function validateConfig(c: AppConfig): string[] {
   if (!['local', 'dev', 'staging', 'production'].includes(c.environment)) errors.push(`Unknown environment "${c.environment}"`);
   const { auth } = c;
   if (!['none', 'basic', 'entra'].includes(auth.mode)) errors.push(`Unknown auth.mode "${auth.mode}"`);
+  if (!Number.isSafeInteger(c.requestTimeoutMs) || c.requestTimeoutMs <= 0 || c.requestTimeoutMs > 2_147_483_647) {
+    errors.push('requestTimeoutMs must be a positive integer within the browser timer range');
+  }
   if (c.environment !== 'local') {
     if (c.useMocks) errors.push('useMocks must be false outside local');
-    if (!c.apiBaseUrl.startsWith('https://')) errors.push('apiBaseUrl must be an https URL outside local');
+    if (!isHttpUrl(c.apiBaseUrl, false)) errors.push('apiBaseUrl must be a valid https URL outside local');
+  } else if (c.apiBaseUrl !== '' && !isHttpUrl(c.apiBaseUrl, true)) {
+    errors.push('apiBaseUrl must be empty or a valid http or https URL');
   }
   if ((c.environment === 'staging' || c.environment === 'production') && auth.mode !== 'entra') {
     errors.push(`auth.mode must be "entra" in ${c.environment}`);
@@ -70,11 +84,15 @@ export function validateConfig(c: AppConfig): string[] {
   if (auth.mode === 'basic') {
     if (!auth.username) errors.push('auth.username is required in basic mode');
     if (!/^[0-9a-f]{64}$/i.test(auth.passwordSha256)) errors.push('auth.passwordSha256 must be a 64-char hex SHA-256');
+    if (!Number.isFinite(auth.sessionMinutes) || auth.sessionMinutes <= 0 || auth.sessionMinutes * 60_000 > 2_147_483_647) {
+      errors.push('auth.sessionMinutes must be positive and within the browser timer range');
+    }
   }
   if (auth.mode === 'entra') {
-    if (!c.auth.authority) errors.push('auth.authority is required when auth is enabled');
-    if (!c.auth.clientId) errors.push('auth.clientId is required when auth is enabled');
-    if (!c.useMocks && c.auth.apiScopes.length === 0) errors.push('auth.apiScopes is required when calling the live API');
+    if (!isHttpUrl(auth.authority, false)) errors.push('auth.authority must be a valid https URL when auth is enabled');
+    if (typeof auth.clientId !== 'string' || !auth.clientId.trim()) errors.push('auth.clientId is required when auth is enabled');
+    if (!Array.isArray(auth.apiScopes) || auth.apiScopes.some((scope) => typeof scope !== 'string' || !scope.trim()) ||
+      (!c.useMocks && auth.apiScopes.length === 0)) errors.push('auth.apiScopes must contain valid scopes when calling the live API');
   }
   return errors;
 }

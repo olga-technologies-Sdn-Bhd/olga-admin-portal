@@ -1,13 +1,14 @@
-import { StrictMode, lazy } from 'react';
+import { StrictMode, Suspense, lazy } from 'react';
 import { createRoot } from 'react-dom/client';
 import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { BrowserRouter, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { ApiError } from './api/client';
 import { AuthGate } from './auth/AuthGate';
 import { initAuth, login } from './auth/msal';
 import { config, loadConfig } from './config';
 import { Layout } from './components/Layout';
-import { ConfirmProvider, ErrorBoundary, ToastProvider } from './components/feedback';
+import { AdminContextGate, CommunityBoundary, CommunityIndex, EntryRoute, PermissionBoundary, PlatformBoundary } from './admin/AdminContext';
+import { ErrorBoundary, ToastProvider } from './components/feedback';
 import { applyTheme, storedTheme } from './components/ThemeToggle';
 import './styles.css';
 
@@ -20,6 +21,7 @@ const Events = page(() => import('./pages/Events'), 'Events');
 const Venues = page(() => import('./pages/Venues'), 'Venues');
 const Moderation = page(() => import('./pages/Moderation'), 'Moderation');
 const Privacy = page(() => import('./pages/Privacy'), 'Privacy');
+const Audit = page(() => import('./pages/Audit'), 'Audit');
 const Settings = page(() => import('./pages/Settings'), 'Settings');
 const SciGovernance = page(() => import('./pages/SciGovernance'), 'SciGovernance');
 const NotFound = page(() => import('./pages/NotFound'), 'NotFound');
@@ -31,7 +33,9 @@ const SciChangeDetails = page(() => import('./pages/RecordDetails'), 'SciChangeD
 
 function createQueryClient() {
   const onAuthError = (e: unknown) => {
-    if (e instanceof ApiError && e.status === 401 && config().auth.mode === 'entra') void login();
+    if (e instanceof ApiError && e.status === 401 && config().auth.mode === 'entra') {
+      void login().catch((error: unknown) => console.error('Microsoft sign-in could not start', error));
+    }
   };
   return new QueryClient({
     defaultOptions: {
@@ -39,7 +43,7 @@ function createQueryClient() {
         staleTime: 30_000,
         refetchOnWindowFocus: true,
         // Don't retry client errors; retry transient ones once.
-        retry: (count, e) => !(e instanceof ApiError && e.status >= 400 && e.status < 500) && count < 1,
+        retry: (count, e) => count < 1 && !(e instanceof ApiError && (e.code === 'SIGN_IN_REQUIRED' || (e.status >= 400 && e.status < 500))),
       },
     },
     queryCache: new QueryCache({ onError: onAuthError }),
@@ -74,28 +78,43 @@ async function bootstrap() {
         <AuthGate>
           <QueryClientProvider client={queryClient}>
             <ToastProvider>
-              <ConfirmProvider>
-                <BrowserRouter>
-                  <Routes>
-                    <Route element={<Layout />}>
-                      <Route index element={<Dashboard />} />
-                      <Route path="members" element={<Members />} />
-                      <Route path="members/:id" element={<MemberDetails />} />
-                      <Route path="events" element={<Events />} />
-                      <Route path="events/:id" element={<EventDetails />} />
-                      <Route path="venues" element={<Venues />} />
-                      <Route path="moderation" element={<Moderation />} />
-                      <Route path="moderation/:id" element={<ModerationDetails />} />
-                      <Route path="privacy" element={<Privacy />} />
-                      <Route path="privacy/:id" element={<PrivacyDetails />} />
-                      <Route path="settings" element={<Settings />} />
-                      <Route path="sci" element={<SciGovernance />} />
-                      <Route path="sci/:id" element={<SciChangeDetails />} />
+              <BrowserRouter>
+                <AdminContextGate>
+                  <Suspense fallback={<p className="muted pad">Loading…</p>}>
+                    <Routes>
+                      <Route index element={<EntryRoute />} />
+                      <Route path="communities/:communityId" element={<CommunityBoundary />}>
+                        <Route element={<Layout />}>
+                          <Route index element={<CommunityIndex />} />
+                          <Route path="overview" element={<PermissionBoundary permission="STATS_READ"><Dashboard /></PermissionBoundary>} />
+                          <Route path="members" element={<PermissionBoundary permission="MEMBER_READ"><Members /></PermissionBoundary>} />
+                          <Route path="members/:id" element={<PermissionBoundary permission="MEMBER_READ"><MemberDetails /></PermissionBoundary>} />
+                          <Route path="events" element={<PermissionBoundary permission="EVENT_READ"><Events /></PermissionBoundary>} />
+                          <Route path="events/:id" element={<PermissionBoundary permission="EVENT_READ"><EventDetails /></PermissionBoundary>} />
+                          <Route path="venues" element={<PermissionBoundary permission="VENUE_READ"><Venues /></PermissionBoundary>} />
+                          <Route path="moderation" element={<PermissionBoundary permission="MODERATION_READ"><Moderation /></PermissionBoundary>} />
+                          <Route path="moderation/:id" element={<PermissionBoundary permission="MODERATION_READ"><ModerationDetails /></PermissionBoundary>} />
+                          <Route path="privacy" element={<PermissionBoundary permission="PRIVACY_READ"><Privacy /></PermissionBoundary>} />
+                          <Route path="privacy/:id" element={<PermissionBoundary permission="PRIVACY_READ"><PrivacyDetails /></PermissionBoundary>} />
+                          <Route path="audit" element={<PermissionBoundary permission="AUDIT_READ"><Audit /></PermissionBoundary>} />
+                          <Route path="settings" element={<PermissionBoundary permission="COMMUNITY_READ"><Settings /></PermissionBoundary>} />
+                          <Route path="*" element={<NotFound />} />
+                        </Route>
+                      </Route>
+                      <Route path="platform" element={<PlatformBoundary />}>
+                        <Route element={<Layout />}>
+                          <Route index element={<Navigate replace to="sci" />} />
+                          <Route path="sci" element={<SciGovernance />} />
+                          <Route path="sci/:id" element={<SciChangeDetails />} />
+                          <Route path="system" element={<Settings />} />
+                          <Route path="*" element={<NotFound />} />
+                        </Route>
+                      </Route>
                       <Route path="*" element={<NotFound />} />
-                    </Route>
-                  </Routes>
-                </BrowserRouter>
-              </ConfirmProvider>
+                    </Routes>
+                  </Suspense>
+                </AdminContextGate>
+              </BrowserRouter>
             </ToastProvider>
           </QueryClientProvider>
         </AuthGate>

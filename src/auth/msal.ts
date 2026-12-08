@@ -2,6 +2,15 @@ import { InteractionRequiredAuthError, PublicClientApplication, type AccountInfo
 import { config } from '../config';
 
 let instance: PublicClientApplication | null = null;
+let redirect: Promise<void> | null = null;
+
+function startRedirect(start: () => Promise<void>): Promise<void> {
+  redirect ??= start().catch((error: unknown) => {
+    redirect = null;
+    throw error;
+  });
+  return redirect;
+}
 
 export function msal(): PublicClientApplication | null {
   return instance;
@@ -23,7 +32,8 @@ export async function initAuth(): Promise<void> {
   });
   await instance.initialize();
   const result = await instance.handleRedirectPromise();
-  const account = result?.account ?? instance.getAllAccounts()[0];
+  const accounts = instance.getAllAccounts();
+  const account = result?.account ?? instance.getActiveAccount() ?? (accounts.length === 1 ? accounts[0] : null);
   if (account) instance.setActiveAccount(account);
 }
 
@@ -31,15 +41,8 @@ export function activeAccount(): AccountInfo | null {
   return instance?.getActiveAccount() ?? null;
 }
 
-export function hasRequiredRole(account: AccountInfo | null): boolean {
-  const role = config().auth.requiredRole;
-  if (!role) return account !== null;
-  const roles = (account?.idTokenClaims?.roles as string[] | undefined) ?? [];
-  return roles.includes(role);
-}
-
 export function login(): Promise<void> {
-  return instance!.loginRedirect({ scopes: config().auth.apiScopes });
+  return startRedirect(() => instance!.loginRedirect({ scopes: config().auth.apiScopes, prompt: activeAccount() ? undefined : 'select_account' }));
 }
 
 export function logout(): Promise<void> {
@@ -57,7 +60,7 @@ export async function getAccessToken(): Promise<string | null> {
     return result.accessToken;
   } catch (e) {
     if (e instanceof InteractionRequiredAuthError) {
-      await instance.acquireTokenRedirect({ scopes: auth.apiScopes, account });
+      await startRedirect(() => instance!.acquireTokenRedirect({ scopes: auth.apiScopes, account }));
       return null;
     }
     throw e;

@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { setConfigForTests } from '../config';
@@ -24,7 +24,7 @@ describe('LoginPage (basic)', () => {
     const onLogin = vi.fn();
     render(<LoginPage mode="basic" onBasicLogin={onLogin} />);
     await signIn('olgaadmin', 'admin@olga');
-    expect(onLogin).toHaveBeenCalledWith(expect.objectContaining({ username: 'olgaadmin' }));
+    await waitFor(() => expect(onLogin).toHaveBeenCalledWith(expect.objectContaining({ username: 'olgaadmin' })));
   });
 
   it('rejects a wrong password', async () => {
@@ -37,7 +37,10 @@ describe('LoginPage (basic)', () => {
 
   it('locks out after 5 failed attempts', async () => {
     render(<LoginPage mode="basic" onBasicLogin={vi.fn()} />);
-    for (let i = 0; i < 5; i++) await signIn('olgaadmin', 'wrong');
+    for (let i = 0; i < 5; i++) {
+      await signIn('olgaadmin', 'wrong');
+      await screen.findByRole('alert');
+    }
     expect(await screen.findByRole('alert')).toHaveTextContent('Too many failed attempts');
   });
 });

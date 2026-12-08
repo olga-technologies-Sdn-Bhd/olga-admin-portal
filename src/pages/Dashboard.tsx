@@ -1,12 +1,18 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { getDashboardStats, getEvents } from '../api/admin';
+import { communityUrl, useAdminContext, useCommunity } from '../admin/adminContextState';
 import { Icon } from '../components/icons';
 import { Badge, PageHeader, QueryState, StatCard, fmtDate, useNow } from '../components/ui';
 
 export function Dashboard() {
-  const stats = useQuery({ queryKey: ['stats'], queryFn: getDashboardStats });
-  const events = useQuery({ queryKey: ['events'], queryFn: getEvents });
+  const community = useCommunity();
+  const { hasPermission } = useAdminContext();
+  const base = (path: string) => communityUrl(community.communityId, path);
+  const stats = useQuery({ queryKey: ['stats', community.communityId], queryFn: () => getDashboardStats(community.communityId) });
+  const canReadEvents = hasPermission('EVENT_READ');
+  const canManageEvents = canReadEvents && hasPermission('EVENT_MANAGE');
+  const events = useQuery({ queryKey: ['events', community.communityId], queryFn: () => getEvents(community.communityId), enabled: canReadEvents });
   const now = useNow();
   const upcoming = (events.data ?? [])
     .filter((e) => (e.status === 'PUBLISHED' || e.status === 'DRAFT') && Date.parse(e.endsAt) > now)
@@ -16,7 +22,7 @@ export function Dashboard() {
   return (
     <>
       <PageHeader title="Overview" subtitle="What's happening across your company today"
-        actions={<Link to="/events?new=1" className="btn btn-primary"><Icon name="plus" /> New event</Link>} />
+        actions={canManageEvents && <Link to={`${base('events')}?new=1`} className="btn btn-primary"><Icon name="plus" /> New event</Link>} />
       <QueryState isLoading={stats.isLoading} error={stats.error} />
       {stats.data && (
         <div className="grid">
@@ -32,15 +38,15 @@ export function Dashboard() {
       <section className="card">
         <div className="card-head"><h2>Quick actions</h2></div>
         <div className="quick-actions">
-          <Link to="/events?new=1" className="quick-action"><span className="stat-icon tone-primary"><Icon name="calendar" /></span><div><strong>Create event</strong><span className="sub">Draft or publish a new event</span></div></Link>
-          <Link to="/venues?new=1" className="quick-action"><span className="stat-icon tone-info"><Icon name="pin" /></span><div><strong>Add venue</strong><span className="sub">Register a new location</span></div></Link>
-          <Link to="/moderation" className="quick-action"><span className="stat-icon tone-bad"><Icon name="shield" /></span><div><strong>Review reports</strong><span className="sub">Handle flagged members</span></div></Link>
-          <Link to="/members" className="quick-action"><span className="stat-icon tone-ok"><Icon name="users" /></span><div><strong>Manage people</strong><span className="sub">Approve, hide or restore</span></div></Link>
+          {canManageEvents && <Link to={`${base('events')}?new=1`} className="quick-action"><span className="stat-icon tone-primary"><Icon name="calendar" /></span><div><strong>Create event</strong><span className="sub">Draft or publish a new event</span></div></Link>}
+          {hasPermission('VENUE_READ') && hasPermission('VENUE_MANAGE') && <Link to={`${base('venues')}?new=1`} className="quick-action"><span className="stat-icon tone-info"><Icon name="pin" /></span><div><strong>Add venue</strong><span className="sub">Register a new location</span></div></Link>}
+          {hasPermission('MODERATION_READ') && <Link to={base('moderation')} className="quick-action"><span className="stat-icon tone-bad"><Icon name="shield" /></span><div><strong>Review reports</strong><span className="sub">Handle flagged members</span></div></Link>}
+          {hasPermission('MEMBER_READ') && <Link to={base('members')} className="quick-action"><span className="stat-icon tone-ok"><Icon name="users" /></span><div><strong>Manage people</strong><span className="sub">Approve, hide or restore</span></div></Link>}
         </div>
       </section>
 
-      <section className="card">
-        <div className="card-head"><h2>Upcoming events</h2><Link to="/events">View all</Link></div>
+      {canReadEvents && <section className="card">
+        <div className="card-head"><h2>Upcoming events</h2><Link to={base('events')}>View all</Link></div>
         <QueryState isLoading={events.isLoading} error={events.error} empty={events.isSuccess && upcoming.length === 0}
           emptyText="No upcoming events. Create one to get started." emptyIcon="calendar" />
         {upcoming.length > 0 && (
@@ -61,7 +67,7 @@ export function Dashboard() {
             </table>
           </div>
         )}
-      </section>
+      </section>}
     </>
   );
 }
