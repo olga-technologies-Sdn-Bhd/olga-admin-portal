@@ -7,7 +7,7 @@ import type { Venue } from '../api/types';
 import { Pagination, usePagination } from '../components/Pagination';
 import { useToast } from '../components/feedback';
 import { Icon } from '../components/icons';
-import { Badge, Modal, PageHeader, QueryState, errorMessage, fmtDate } from '../components/ui';
+import { Badge, FilterSummary, ListCount, Modal, PageHeader, QueryState, errorMessage, fmtDate } from '../components/ui';
 
 const browserZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 const zones = [...new Set([browserZone, 'UTC', ...(Intl.supportedValuesOf?.('timeZone') ?? [])])];
@@ -24,16 +24,18 @@ export function Venues() {
 
   return (
     <>
-      <PageHeader title="Venues" subtitle="Locations that events can be hosted at"
+      <PageHeader title="Venues"
         actions={hasPermission('VENUE_MANAGE') && <button className="btn btn-primary" onClick={() => setParams({ new: '1' })}><Icon name="plus" /> New venue</button>} />
       <section className="card">
         <div className="toolbar">
-          <input type="search" aria-label="Search venues" placeholder="Search name, city or country" value={search} onChange={(e) => setSearch(e.target.value)} />
+          <input type="search" aria-label="Search venues" placeholder="Search by name, city or country" value={search} onChange={(e) => { setSearch(e.target.value); pager.setPage(1); }} />
+          <ListCount count={venues.data ? rows.length : undefined} singular="venue" />
         </div>
+        <FilterSummary labels={q ? [`Search: ${search.trim()}`] : []} onClear={() => { setSearch(''); pager.setPage(1); }} />
         <QueryState isLoading={venues.isLoading} error={venues.error} empty={venues.isSuccess && rows.length === 0}
-          emptyText="No venues yet. Add one to attach it to events." emptyIcon="pin" />
+          emptyText={q ? 'No venues match your search.' : 'No venues yet.'} emptyIcon="pin" onRetry={() => void venues.refetch()} />
         {rows.length > 0 && (
-          <div className="table-wrap">
+          <div className="table-wrap" role="region" aria-label="Venues" tabIndex={0}>
             <table>
               <thead><tr><th>Venue</th><th>Location</th><th>Time zone</th><th>Status</th><th>Added</th></tr></thead>
               <tbody>
@@ -91,7 +93,7 @@ export function VenueForm({ onClose, onCreated }: { onClose: () => void; onCreat
   };
 
   return (
-    <Modal title="New venue" subtitle="Venues can be picked when creating events" onClose={onClose} wide>
+    <Modal title="New venue" subtitle="Events use the time zone you choose here." onClose={onClose} wide>
       <form className="form" onSubmit={submit} noValidate>
         <label className="full">Venue name
           <input value={form.name} onChange={(e) => set('name', e.target.value)} maxLength={200} autoFocus placeholder="e.g. Pune Convention Centre" />

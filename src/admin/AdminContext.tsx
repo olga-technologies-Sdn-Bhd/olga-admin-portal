@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Navigate, Outlet, useMatch, useNavigate } from 'react-router-dom';
+import { Link, Navigate, Outlet, useMatch, useNavigate } from 'react-router-dom';
 import { getAdminContext } from '../api/admin';
 import type { AdminContext as AdminContextValue } from '../api/types';
 import { QueryState } from '../components/ui';
@@ -11,7 +11,7 @@ import { companyLandingPage } from './navigation';
 export function AdminContextGate({ children }: { children: ReactNode }) {
   const query = useQuery({ queryKey: ['admin-context'], queryFn: getAdminContext, staleTime: 60_000 });
   if (query.isLoading) return <div className="center-screen"><p className="muted">Loading administrator access…</p></div>;
-  if (query.error) return <div className="center-screen"><div className="card auth-card"><h1>Access unavailable</h1><QueryState isLoading={false} error={query.error} /></div></div>;
+  if (query.error) return <div className="center-screen"><div className="card auth-card"><h1>Couldn’t load your access</h1><QueryState isLoading={false} error={query.error} /><button className="btn" onClick={() => void query.refetch()} disabled={query.isFetching}>Try again</button></div></div>;
   if (!query.data || (!query.data.communities.some((value) => value.status === 'ACTIVE') && !query.data.isPlatformAdmin)) {
     return <AccessDenied message="Your administrator account has no active company access." />;
   }
@@ -48,7 +48,7 @@ function AdminContextRouter({ context, children }: { context: AdminContextValue;
 export function CommunityBoundary() {
   const { community } = useAdminContext();
   if (!community) {
-    return <AccessDenied message="This company is unavailable or is not assigned to your administrator account." />;
+    return <AccessDenied message="This company is unavailable or your account does not have access to it." showHome />;
   }
   return <ConfirmProvider key={community.communityId}><Outlet /></ConfirmProvider>;
 }
@@ -76,15 +76,15 @@ function CompanySelection() {
   </section></div>;
 }
 
-function AccessDenied({ message }: { message: string }) {
-  return <div className="center-screen"><section className="card auth-card"><h1>Access denied</h1><p className="muted">{message}</p></section></div>;
+function AccessDenied({ message, showHome }: { message: string; showHome?: boolean }) {
+  return <div className="center-screen"><section className="card auth-card"><h1>Access denied</h1><p className="muted">{message}</p>{showHome && <Link className="btn" to="/">Back to portal</Link>}</section></div>;
 }
 
 export function PlatformBoundary() {
   const { context, hasPermission } = useAdminContext();
-  return context.isPlatformAdmin && hasPermission('SCI_ADMIN') ? <Outlet /> : <AccessDenied message="Platform administration permission is required." />;
+  return context.isPlatformAdmin && hasPermission('SCI_ADMIN') ? <ConfirmProvider key="platform"><Outlet /></ConfirmProvider> : <AccessDenied message="Only platform administrators can open this section." showHome />;
 }
 
 export function PermissionBoundary({ permission, children }: { permission: string; children: ReactNode }) {
-  return useAdminContext().hasPermission(permission) ? children : <AccessDenied message="You do not have permission to view this section." />;
+  return useAdminContext().hasPermission(permission) ? children : <AccessDenied message="Your account does not have access to this section." showHome />;
 }

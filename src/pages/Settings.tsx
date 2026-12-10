@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '../auth/AuthGate';
 import { useAdminContext } from '../admin/adminContextState';
 import { config } from '../config';
-import { PageHeader } from '../components/ui';
+import { Badge, PageHeader } from '../components/ui';
 
 export function Settings() {
   const { environment, apiBaseUrl, useMocks, auth } = config();
@@ -16,18 +16,18 @@ export function Settings() {
   });
 
   if (community) return <>
-    <PageHeader title="Company settings" subtitle="Company information" />
+    <PageHeader title="Company settings" />
     <section className="card">
       <div className="field"><label>Company</label><strong>{community.name}</strong></div>
       <div className="field"><label>Company ID</label><code>{community.communityId}</code></div>
-      <div className="field"><label>Status</label><span>{community.status}</span></div>
+      <div className="field"><label>Status</label><span><Badge value={community.status} /></span></div>
       <div className="field"><label>Default locale</label><span>{community.defaultLocale}</span></div>
     </section>
   </>;
 
   return (
     <>
-      <PageHeader title="System" subtitle="OL-GA platform configuration and portal information" />
+      <PageHeader title="System" subtitle="Portal version, data source and service health" />
       <section className="card">
         <div className="card-head"><h2>System information</h2></div>
         <div className="field"><label>Environment</label><span>{environment}</span></div>
@@ -35,9 +35,12 @@ export function Settings() {
         <div className="field"><label>Data source</label><span>{useMocks ? 'Mock data' : 'Live API'}</span></div>
         <div className="field">
           <label>Core API readiness</label>
-          <span className={health.data ? undefined : 'error'}>
-            {health.isLoading ? 'Checking…' : health.data ? 'Ready' : 'Unreachable'}
-          </span>
+          <div className="actions">
+            <span role="status" className={health.isError || health.data === false ? 'error' : undefined}>
+              {health.isFetching ? 'Checking…' : health.isError ? 'Unreachable' : health.data ? 'Ready' : 'Not ready'}
+            </span>
+            <button type="button" className="btn btn-sm" disabled={health.isFetching} onClick={() => void health.refetch()}>Check again</button>
+          </div>
         </div>
         <div className="field">
           <label>Authentication</label>
