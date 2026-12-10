@@ -1,6 +1,5 @@
 import { useState, type FormEvent } from 'react';
 import { config } from '../config';
-import { Icon } from '../components/icons';
 import { ThemeToggle } from '../components/ThemeToggle';
 import { basicLogin, type BasicSession } from './basic';
 
@@ -48,27 +47,21 @@ export function LoginPage(props: Props) {
       <aside className="login-hero">
         <div className="brand"><span className="logo">O</span> OL-GA Admin</div>
         <div style={{ position: 'relative', zIndex: 1 }}>
-          <h2>Run every event from one place.</h2>
-          <p>Create and publish events, manage venues and members, and keep the community safe.</p>
-        </div>
-        <div className="login-points">
-          <div><Icon name="calendar" /> Events and venues</div>
-          <div><Icon name="users" /> Member management</div>
-          <div><Icon name="shield" /> Moderation and privacy</div>
+          <h2>Manage your OL-GA company</h2>
+          <p>Run events, manage members, and review moderation and privacy requests.</p>
         </div>
       </aside>
       <div className="login-side">
       <div className="login-theme"><ThemeToggle /></div>
       <div className="login-panel">
         <div className="login-brand">
-          <h1>Welcome back</h1>
-          <p className="muted">Sign in to the OL-GA admin panel</p>
+          <h1>Sign in to OL-GA Admin</h1>
         </div>
 
         {props.mode === 'entra' ? (
           <>
             {error && <p className="form-error" role="alert">{error}</p>}
-            <button className="btn btn-primary btn-block" disabled={busy} onClick={() => void signInWithMicrosoft()}>Sign in with Microsoft</button>
+            <button className="btn btn-primary btn-block" disabled={busy} onClick={() => void signInWithMicrosoft()}>{busy ? 'Opening Microsoft sign-in…' : 'Sign in with Microsoft'}</button>
           </>
         ) : (
           <form className="login-form" onSubmit={submit} noValidate>

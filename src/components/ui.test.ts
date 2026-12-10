@@ -6,8 +6,8 @@ describe('admin API error messages', () => {
   it.each([
     [401, 'session has expired'],
     [403, 'do not have permission'],
-    [409, 'conflicts with the current resource state'],
-    [412, 'changed. Refresh'],
+    [409, 'change is no longer available'],
+    [412, 'updated this record. Refresh'],
   ])('handles HTTP %s distinctly', (status, message) => {
     expect(errorMessage(new ApiError(status, 'ERROR', null))).toContain(message);
   });

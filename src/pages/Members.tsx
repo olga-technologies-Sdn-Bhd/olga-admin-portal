@@ -6,7 +6,7 @@ import { communityUrl, useAdminContext, useCommunity } from '../admin/adminConte
 import { PROFILE_STATUSES, type AdminMember, type ProfileStatus } from '../api/types';
 import { Pagination, usePagination } from '../components/Pagination';
 import { useConfirm, useToast } from '../components/feedback';
-import { Badge, FilterSummary, PageHeader, QueryState, SortableHeader, errorMessage, fmtDate } from '../components/ui';
+import { ActionMenu, Badge, FilterSummary, ListCount, PageHeader, QueryState, SortableHeader, errorMessage, fmtDate, statusLabel } from '../components/ui';
 
 const verb: Record<ProfileStatus, string> = { ACTIVE: 'reinstated', HIDDEN: 'suspended', DRAFT: 'moved to draft', PENDING_REVIEW: 'sent for review' };
 
@@ -23,7 +23,7 @@ export function Members() {
   const update = useMutation({
     mutationFn: ({ m, s }: { m: AdminMember; s: ProfileStatus }) => setMemberStatus(community.communityId, m.memberId, s, m.etag),
     onSuccess: (_, { m, s }) => {
-      toast('success', `${m.displayName} ${verb[s]}`);
+      toast('success', `${m.displayName} ${s === 'ACTIVE' && m.profileStatus === 'PENDING_REVIEW' ? 'approved' : verb[s]}`);
       qc.invalidateQueries({ queryKey: ['members', community.communityId] });
       qc.invalidateQueries({ queryKey: ['stats', community.communityId] });
     },
@@ -56,20 +56,22 @@ export function Members() {
 
   return (
     <>
-      <PageHeader title="People" subtitle={members.data ? `${members.data.length} members` : undefined} />
+      <PageHeader title="People" />
       <section className="card">
         <div className="toolbar">
-          <input type="search" aria-label="Search members" placeholder="Search name, ID or headline" value={search} onChange={(e) => setSearch(e.target.value)} />
-          <select aria-label="Filter by status" value={status} onChange={(e) => setStatus(e.target.value)}>
+          <input type="search" aria-label="Search members" placeholder="Search by name, ID or headline" value={search} onChange={(e) => { setSearch(e.target.value); pager.setPage(1); }} />
+          <select aria-label="Filter by status" value={status} onChange={(e) => { setStatus(e.target.value); pager.setPage(1); }}>
             <option value="">All statuses</option>
-            {PROFILE_STATUSES.map((s) => <option key={s} value={s}>{s === 'HIDDEN' ? 'Suspended' : s.replace('_', ' ').toLowerCase()}</option>)}
+            {PROFILE_STATUSES.map((s) => <option key={s} value={s}>{statusLabel(s)}</option>)}
           </select>
+          <ListCount count={members.data ? rows.length : undefined} singular="member" />
         </div>
-        <FilterSummary labels={[search.trim() && `Search: ${search.trim()}`, status && `Status: ${status.replace(/_/g, ' ').toLowerCase()}`].filter(Boolean) as string[]}
-          onClear={() => { setSearch(''); setStatus(''); }} />
-        <QueryState isLoading={members.isLoading} error={members.error} empty={members.isSuccess && rows.length === 0} emptyIcon="users" />
+        <FilterSummary labels={[search.trim() && `Search: ${search.trim()}`, status && `Status: ${statusLabel(status)}`].filter(Boolean) as string[]}
+          onClear={() => { setSearch(''); setStatus(''); pager.setPage(1); }} />
+        <QueryState isLoading={members.isLoading} error={members.error} empty={members.isSuccess && rows.length === 0} emptyIcon="users"
+          emptyText={search.trim() || status ? 'No members match these filters.' : 'No members yet.'} onRetry={() => void members.refetch()} />
         {rows.length > 0 && (
-          <div className="table-wrap">
+          <div className="table-wrap" role="region" aria-label="Members" tabIndex={0}>
             <table>
               <thead><tr>
                 <SortableHeader label="Member" active={sort.key === 'displayName'} direction={sort.direction} onSort={() => changeSort('displayName')} />
@@ -83,7 +85,7 @@ export function Members() {
                 {pageRows.map((m) => {
                   const pending = update.isPending && update.variables?.m.memberId === m.memberId;
                   return <tr key={m.memberId}>
-                    <td><Link className="record-link" to={communityUrl(community.communityId, `members/${encodeURIComponent(m.memberId)}`)}><strong>{m.displayName || '(no name yet)'}</strong></Link><span className="sub">{m.memberId}</span></td>
+                    <td><Link className="record-link" to={communityUrl(community.communityId, `members/${encodeURIComponent(m.memberId)}`)}><strong>{m.displayName || 'Unnamed member'}</strong></Link><span className="sub">{m.memberId}</span></td>
                     <td>{m.roleCategory ?? '—'}<span className="sub">{m.headline}</span></td>
                     <td><span className="progress"><span style={{ width: `${m.completenessScore}%` }} /></span>{Math.round(m.completenessScore)}%</td>
                     <td><Badge value={m.profileStatus} /></td>
@@ -93,7 +95,9 @@ export function Members() {
                         {hasPermission('MEMBER_MANAGE') && m.profileStatus === 'PENDING_REVIEW' && <button className="btn btn-sm btn-primary" disabled={pending} onClick={() => update.mutate({ m, s: 'ACTIVE' })}>{pending ? 'Approving…' : 'Approve'}</button>}
                         {hasPermission('MEMBER_MANAGE') && (m.profileStatus === 'HIDDEN'
                           ? <button className="btn btn-sm" disabled={pending} onClick={() => update.mutate({ m, s: 'ACTIVE' })}>{pending ? 'Reinstating…' : 'Reinstate'}</button>
-                          : <button className="btn btn-sm btn-danger" disabled={pending} onClick={() => void suspend(m)}>{pending ? 'Suspending…' : 'Suspend'}</button>)}
+                          : m.profileStatus === 'PENDING_REVIEW'
+                            ? <ActionMenu label={`More actions for ${m.displayName}`}><button className="btn btn-sm btn-danger" disabled={pending} onClick={() => void suspend(m)}>Suspend</button></ActionMenu>
+                            : <button className="btn btn-sm btn-danger" disabled={pending} onClick={() => void suspend(m)}>{pending ? 'Suspending…' : 'Suspend'}</button>)}
                       </div>
                     </td>
                   </tr>;

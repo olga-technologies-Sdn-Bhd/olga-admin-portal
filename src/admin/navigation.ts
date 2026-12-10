@@ -9,7 +9,7 @@ export const companyItems: NavItem[] = [
   { to: 'venues', label: 'Venues', icon: 'pin', permission: 'VENUE_READ' },
   { to: 'moderation', label: 'Moderation', icon: 'shield', permission: 'MODERATION_READ' },
   { to: 'privacy', label: 'Privacy requests', icon: 'lock', permission: 'PRIVACY_READ' },
-  { to: 'audit', label: 'Audit', icon: 'activity', permission: 'AUDIT_READ' },
+  { to: 'audit', label: 'Audit log', icon: 'activity', permission: 'AUDIT_READ' },
   { to: 'settings', label: 'Company settings', icon: 'settings', permission: 'COMMUNITY_READ' },
 ];
 

@@ -28,7 +28,7 @@ export const useToast = () => useContext(ToastContext);
 
 // ---------- Confirm dialog ----------
 
-interface ConfirmOptions { title: string; message: string; confirmLabel?: string; danger?: boolean }
+interface ConfirmOptions { title: string; message: string; confirmLabel?: string; danger?: boolean; details?: ReactNode }
 type Pending = ConfirmOptions & { resolve: (ok: boolean) => void };
 const ConfirmContext = createContext<(o: ConfirmOptions) => Promise<boolean>>(async () => false);
 
@@ -69,6 +69,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
         <dialog ref={dialogRef} className="dialog" onCancel={(e) => { e.preventDefault(); close(false); }} aria-labelledby="confirm-title">
           <h2 id="confirm-title">{pending.title}</h2>
           <p>{pending.message}</p>
+          {pending.details}
           <div className="dialog-actions">
             <button className="btn" onClick={() => close(false)} autoFocus>Cancel</button>
             <button className={`btn ${pending.danger ? 'btn-danger-solid' : 'btn-primary'}`} onClick={() => close(true)}>

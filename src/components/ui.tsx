@@ -21,7 +21,19 @@ const tone: Record<string, string> = {
 };
 
 export function Badge({ value }: { value: string }) {
-  return <span className={`badge badge-${tone[value] ?? 'neutral'}`}>{value.replace(/_/g, ' ').toLowerCase()}</span>;
+  return <span className={`badge badge-${tone[value] ?? 'neutral'}`}>{statusLabel(value)}</span>;
+}
+
+export function statusLabel(value: string) {
+  if (value === 'HIDDEN') return 'Suspended';
+  if (value === 'TRIAGED') return 'Reviewed';
+  if (value === 'ACTIONED') return 'Action taken';
+  const words = value.replaceAll('_', ' ').toLowerCase();
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+export function ListCount({ count, singular, plural = `${singular}s` }: { count?: number; singular: string; plural?: string }) {
+  return count === undefined ? null : <span className="list-count muted" role="status">{count.toLocaleString()} {count === 1 ? singular : plural}</span>;
 }
 
 export function StatCard({ label, value, icon, tone: t = 'primary' }: { label: string; value: number | string; icon: IconName; tone?: string }) {
@@ -33,14 +45,14 @@ export function StatCard({ label, value, icon, tone: t = 'primary' }: { label: s
   );
 }
 
-export function QueryState({ isLoading, error, empty, emptyText = 'Nothing here yet.', emptyIcon = 'check' }:
-  { isLoading: boolean; error: unknown; empty?: boolean; emptyText?: string; emptyIcon?: IconName }) {
+export function QueryState({ isLoading, error, empty, emptyText = 'No results.', emptyIcon = 'check', onRetry }:
+  { isLoading: boolean; error: unknown; empty?: boolean; emptyText?: string; emptyIcon?: IconName; onRetry?: () => void }) {
   if (isLoading) return (
     <div className="skeleton-list" aria-label="Loading" aria-busy="true">
       <span /><span /><span />
     </div>
   );
-  if (error) return <p className="error pad" role="alert">Failed to load: {errorMessage(error)}</p>;
+  if (error) return <div className="query-error pad"><p className="error" role="alert">Couldn’t load this information. {errorMessage(error)}</p>{onRetry && <button type="button" className="btn btn-sm" onClick={onRetry}>Try again</button>}</div>;
   if (empty) {
     return (
       <div className="empty">
@@ -76,11 +88,59 @@ export function FilterSummary({ labels, onClear }: { labels: string[]; onClear: 
 }
 
 export function ActionMenu({ label = 'More actions', children }: { label?: string; children: ReactNode }) {
+  const id = useId();
+  const trigger = useRef<HTMLButtonElement>(null);
+  const actions = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const menu = actions.current;
+    const button = trigger.current;
+    if (!menu || !button) return;
+    let open = false;
+    const dismiss = (event: Event) => {
+      if (event.target === menu || (event.target instanceof Node && menu.contains(event.target))) return;
+      if (open && menu.matches(':popover-open')) menu.hidePopover();
+    };
+    const position = () => {
+      open = menu.matches(':popover-open');
+      if (!open) {
+        window.removeEventListener('resize', dismiss);
+        document.removeEventListener('scroll', dismiss, true);
+        delete menu.dataset.positioned;
+        return;
+      }
+      const anchor = button.getBoundingClientRect();
+      const gap = 6;
+      const edge = 8;
+      const below = window.innerHeight - anchor.bottom - gap - edge;
+      const above = anchor.top - gap - edge;
+      const opensAbove = menu.scrollHeight > below && above > below;
+      menu.style.maxHeight = `${Math.max(0, opensAbove ? above : below)}px`;
+      const left = Math.max(edge, Math.min(anchor.right - menu.offsetWidth, window.innerWidth - menu.offsetWidth - edge));
+      menu.style.left = `${left}px`;
+      menu.style.top = `${opensAbove ? anchor.top - gap - menu.offsetHeight : anchor.bottom + gap}px`;
+      menu.dataset.positioned = 'true';
+      menu.querySelector<HTMLElement>('button:not(:disabled), a[href]')?.focus({ preventScroll: true });
+      window.addEventListener('resize', dismiss);
+      document.addEventListener('scroll', dismiss, true);
+    };
+    menu.addEventListener('toggle', position);
+    return () => {
+      menu.removeEventListener('toggle', position);
+      window.removeEventListener('resize', dismiss);
+      document.removeEventListener('scroll', dismiss, true);
+    };
+  }, []);
+
   return (
-    <details className="action-menu">
-      <summary className="btn btn-sm" aria-label={label} title={label}><Icon name="more" /></summary>
-      <div className="action-menu-popover">{children}</div>
-    </details>
+    <>
+      <button ref={trigger} type="button" className="btn btn-sm" popoverTarget={id} aria-label={label} title={label}><Icon name="more" /></button>
+      <div ref={actions} id={id} popover="auto" className="action-menu-popover" role="group" aria-label={label} onClick={(event) => {
+        if (!(event.target instanceof Element) || !event.target.closest('button:not(:disabled), a[href]')) return;
+        actions.current?.hidePopover();
+        trigger.current?.focus({ preventScroll: true });
+      }}>{children}</div>
+    </>
   );
 }
 
@@ -88,17 +148,17 @@ export function errorMessage(error: unknown): string {
   if (error instanceof ApiError) {
     const message = error.status === 401 ? 'Your session has expired. Sign in again.'
       : error.status === 403 ? 'You do not have permission for this action.'
-        : error.status === 404 ? 'This resource is unavailable.'
-          : error.status === 409 ? 'This change conflicts with the current resource state.'
-            : error.status === 412 ? 'This resource changed. Refresh it and review the latest version.'
-              : error.code.replace(/_/g, ' ').toLowerCase();
+      : error.status === 404 ? 'This record is unavailable.'
+          : error.status === 409 ? 'This change is no longer available. Refresh the page and try again.'
+            : error.status === 412 ? 'Someone updated this record. Refresh it and review the latest version.'
+              : `Try again. Error code: ${error.code}.`;
     return `${message}${error.correlationId ? ` (ref ${error.correlationId})` : ''}`;
   }
   return error instanceof Error ? error.message : String(error);
 }
 
-export const fmtDate = (iso: string | null) =>
-  iso ? new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : '—';
+export const fmtDate = (iso: string | null, timeZone?: string) =>
+  iso ? new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short', timeZone }) : '—';
 
 /** Timestamp captured once per mount, so render stays pure. */
 export function useNow() {
@@ -124,9 +184,3 @@ export function Modal({ title, subtitle, onClose, wide, children }: { title: str
     </dialog>
   );
 }
-
-/** ISO instant -> value for <input type="datetime-local"> in the browser's timezone. */
-export const toLocalInput = (iso: string) => {
-  const d = new Date(iso);
-  return new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
-};
