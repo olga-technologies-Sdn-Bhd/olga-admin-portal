@@ -25,6 +25,7 @@ const Audit = page(() => import('./pages/Audit'), 'Audit');
 const Settings = page(() => import('./pages/Settings'), 'Settings');
 const SciGovernance = page(() => import('./pages/SciGovernance'), 'SciGovernance');
 const ManageAdmins = page(() => import('./pages/ManageAdmins'), 'ManageAdmins');
+const Communities = page(() => import('./pages/Communities'), 'Communities');
 const NotFound = page(() => import('./pages/NotFound'), 'NotFound');
 const EventDetails = page(() => import('./pages/RecordDetails'), 'EventDetails');
 const MemberDetails = page(() => import('./pages/RecordDetails'), 'MemberDetails');
@@ -108,6 +109,7 @@ async function bootstrap() {
                       <Route path="platform" element={<PlatformBoundary />}>
                         <Route element={<Layout />}>
                           <Route index element={<Navigate replace to="sci" />} />
+                          <Route path="communities" element={<Communities />} />
                           <Route path="sci" element={<SciGovernance />} />
                           <Route path="sci/:id" element={<SciChangeDetails />} />
                           <Route path="system" element={<Settings />} />

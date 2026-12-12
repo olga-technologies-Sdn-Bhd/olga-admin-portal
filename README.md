@@ -154,6 +154,8 @@ node -e "console.log(require('crypto').createHash('sha256').update(process.argv[
 
 ### Admin provisioning
 
+Platform admins can create an active community under **OL-GA platform → Communities**. Choose its stable community ID, display name, and default locale. After creation, an authorized provisioner can assign the first community admin through **Manage admins**.
+
 The **Manage admins** page requires the `Olga.AdminProvisioner` Entra role plus normal admin access. A provisioner can grant access only to companies they can already administer. Targets must already have a direct `Olga.CommunityAdmin` assignment in the same environment's Entra API app. Core records each newly added grant in the company audit log.
 
 For `sreedharan@ol-ga.com`, run `./scripts/assign-admin-provisioner.ps1 -Environment dev` or use `prd` for production. For a new database, the database project's Full Setup includes an optional bootstrap. Run `SET olga.bootstrap_sreedharan_admin = 'on';` in the same database session before Full Setup to opt in. On an existing database with the admin tables, use `scripts/grant-community-admin-all.sql` to add access to all currently active companies. Rerun the SQL after adding companies if they should also be assigned to this account.
