@@ -37,7 +37,7 @@ export function Moderation() {
 
   return (
     <>
-      <PageHeader title="Moderation" subtitle="Reports and flagged content" />
+      <PageHeader title="Reports" subtitle="Review member reports and flagged content" />
       <section className="card">
         <div className="toolbar">
           <div className="tabs" role="group" aria-label="Filter reports">
@@ -48,9 +48,9 @@ export function Moderation() {
           <ListCount count={reports.data ? rows.length : undefined} singular="report" />
         </div>
         <QueryState isLoading={reports.isLoading} error={reports.error} empty={reports.isSuccess && rows.length === 0}
-          emptyText={filter === 'active' ? 'No reports need attention.' : filter === 'history' ? 'No closed reports yet.' : 'No reports yet.'} emptyIcon="shield" onRetry={() => void reports.refetch()} />
+          emptyText={filter === 'active' ? 'No reports need attention.' : filter === 'history' ? 'No closed reports yet.' : 'No reports yet.'} emptyIcon="flag" onRetry={() => void reports.refetch()} />
         {rows.length > 0 && (
-          <div className="table-wrap" role="region" aria-label="Moderation reports" tabIndex={0}>
+          <div className="table-wrap" role="region" aria-label="Reports" tabIndex={0}>
             <table>
               <thead><tr><th>Subject</th><th>Source</th><th>Content</th><th>Priority</th><th>Reported</th><th>Status</th><th><span className="sr-only">Actions</span></th></tr></thead>
               <tbody>

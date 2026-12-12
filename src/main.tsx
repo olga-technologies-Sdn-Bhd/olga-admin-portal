@@ -65,7 +65,7 @@ async function bootstrap() {
     root.render(
       <div className="center-screen">
         <div className="card auth-card">
-          <h1>Olga Admin couldn't start</h1>
+          <h1>Ol-ga Admin couldn't start</h1>
           <pre className="error pre">{e instanceof Error ? e.message : String(e)}</pre>
         </div>
       </div>,

@@ -30,7 +30,7 @@ export function Dashboard() {
         <section className="card dashboard-queue">
           <div className="card-head"><h2>Needs attention</h2></div>
           <div className="quick-actions">
-            {hasPermission('MODERATION_READ') && <Link to={base('moderation')} className="quick-action"><Icon name="shield" /><strong>Open reports</strong><span className="queue-count">{stats.data.openReports}</span></Link>}
+            {hasPermission('MODERATION_READ') && <Link to={base('moderation')} className="quick-action"><Icon name="flag" /><strong>Open reports</strong><span className="queue-count">{stats.data.openReports}</span></Link>}
             {hasPermission('PRIVACY_READ') && <Link to={base('privacy')} className="quick-action"><Icon name="lock" /><strong>Open privacy requests</strong><span className="queue-count">{stats.data.pendingPrivacyRequests}</span></Link>}
           </div>
         </section>
@@ -57,7 +57,7 @@ export function Dashboard() {
                   const zone = eventTimeZone(e.venueId, venues.data);
                   return (
                   <tr key={e.eventId}>
-                    <td><Link className="record-link" to={base(`events/${encodeURIComponent(e.eventId)}`)}><strong>{e.name}</strong></Link><span className="sub">{e.venue ?? 'Venue to be confirmed'}</span></td>
+                    <td><Link className="record-link" to={base(`events/${encodeURIComponent(e.eventId)}`)}><strong>{e.name}</strong></Link><span className="sub">{e.venue ?? 'Place to be confirmed'}</span></td>
                     <td>{fmtDate(e.startsAt, zone)}<span className="sub">{zone}</span></td>
                     <td>{e.attendeeCount}</td>
                     <td>{e.liveCount > 0 ? <><span className="live-dot" />{e.liveCount}</> : '—'}</td>

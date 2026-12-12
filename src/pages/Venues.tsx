@@ -24,20 +24,20 @@ export function Venues() {
 
   return (
     <>
-      <PageHeader title="Venues"
-        actions={hasPermission('VENUE_MANAGE') && <button className="btn btn-primary" onClick={() => setParams({ new: '1' })}><Icon name="plus" /> New venue</button>} />
+      <PageHeader title="Places"
+        actions={hasPermission('VENUE_MANAGE') && <button className="btn btn-primary" onClick={() => setParams({ new: '1' })}><Icon name="plus" /> Add a place</button>} />
       <section className="card">
         <div className="toolbar">
-          <input type="search" aria-label="Search venues" placeholder="Search by name, city or country" value={search} onChange={(e) => { setSearch(e.target.value); pager.setPage(1); }} />
-          <ListCount count={venues.data ? rows.length : undefined} singular="venue" />
+          <input type="search" aria-label="Search places" placeholder="Search by name, city or country" value={search} onChange={(e) => { setSearch(e.target.value); pager.setPage(1); }} />
+          <ListCount count={venues.data ? rows.length : undefined} singular="place" />
         </div>
         <FilterSummary labels={q ? [`Search: ${search.trim()}`] : []} onClear={() => { setSearch(''); pager.setPage(1); }} />
         <QueryState isLoading={venues.isLoading} error={venues.error} empty={venues.isSuccess && rows.length === 0}
-          emptyText={q ? 'No venues match your search.' : 'No venues yet.'} emptyIcon="pin" onRetry={() => void venues.refetch()} />
+          emptyText={q ? 'No places match your search.' : 'No places yet.'} emptyIcon="venue" onRetry={() => void venues.refetch()} />
         {rows.length > 0 && (
-          <div className="table-wrap" role="region" aria-label="Venues" tabIndex={0}>
+          <div className="table-wrap" role="region" aria-label="Places" tabIndex={0}>
             <table>
-              <thead><tr><th>Venue</th><th>Location</th><th>Time zone</th><th>Status</th><th>Added</th></tr></thead>
+              <thead><tr><th>Place</th><th>Location</th><th>Time zone</th><th>Status</th><th>Added</th></tr></thead>
               <tbody>
                 {pageRows.map((v) => (
                   <tr key={v.venueId}>
@@ -87,15 +87,15 @@ export function VenueForm({ onClose, onCreated }: { onClose: () => void; onCreat
   const submit = (e: FormEvent) => {
     e.preventDefault();
     setError(null);
-    if (!form.name.trim()) { setError('Venue name is required.'); return; }
+    if (!form.name.trim()) { setError('Place name is required.'); return; }
     if (!/^[a-z]{2}$/i.test(form.countryCode.trim())) { setError('Country must be a 2-letter code, e.g. IN or GB.'); return; }
     save.mutate(undefined, { onSuccess: (venue) => { onCreated?.(venue); onClose(); } });
   };
 
   return (
-    <Modal title="New venue" subtitle="Events use the time zone you choose here." onClose={onClose} wide>
+    <Modal title="Add a place" subtitle="Events use the time zone you choose here." onClose={onClose} wide>
       <form className="form" onSubmit={submit} noValidate>
-        <label className="full">Venue name
+        <label className="full">Place name
           <input value={form.name} onChange={(e) => set('name', e.target.value)} maxLength={200} autoFocus placeholder="e.g. Pune Convention Centre" />
         </label>
         <label>City<input value={form.city} onChange={(e) => set('city', e.target.value)} maxLength={120} /></label>
@@ -111,7 +111,7 @@ export function VenueForm({ onClose, onCreated }: { onClose: () => void; onCreat
         {error && <p className="form-error full" role="alert">{error}</p>}
         <div className="dialog-actions full">
           <button type="button" className="btn" onClick={onClose}>Close</button>
-          <button type="submit" className="btn btn-primary" disabled={save.isPending}>{save.isPending ? 'Saving…' : 'Add venue'}</button>
+          <button type="submit" className="btn btn-primary" disabled={save.isPending}>{save.isPending ? 'Saving…' : 'Add place'}</button>
         </div>
       </form>
     </Modal>
