@@ -1,0 +1,72 @@
+import { useRef, useState, type FormEvent } from 'react';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { Link } from 'react-router-dom';
+import { useAdminContext } from '../admin/adminContextState';
+import { ApiError, request } from '../api/client';
+import type { AdminCommunity } from '../api/types';
+import { PageHeader, errorMessage } from '../components/ui';
+
+type CommunityInput = Pick<AdminCommunity, 'communityId' | 'name' | 'defaultLocale'>;
+
+export function Communities() {
+  const { context, hasPermission } = useAdminContext();
+  const queryClient = useQueryClient();
+  const [name, setName] = useState('');
+  const [communityId, setCommunityId] = useState('');
+  const [defaultLocale, setDefaultLocale] = useState('en');
+  const attempt = useRef<{ payload: string; key: string } | null>(null);
+  const create = useMutation({
+    mutationFn: ({ input, key }: { input: CommunityInput; key: string }) =>
+      request<AdminCommunity>('POST', '/v1/platform-admin/communities', input, { idempotencyKey: key }),
+    onSuccess: () => {
+      attempt.current = null;
+      setName('');
+      setCommunityId('');
+      setDefaultLocale('en');
+      void queryClient.invalidateQueries({ queryKey: ['admin-context'] });
+      void queryClient.invalidateQueries({ queryKey: ['admin-provisioning-communities'] });
+    },
+  });
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (create.isPending) return;
+    const input = { name: name.trim(), communityId, defaultLocale };
+    if (!input.name) return;
+    const payload = JSON.stringify(input);
+    const previous = attempt.current;
+    const key = previous?.payload === payload ? previous.key : crypto.randomUUID();
+    attempt.current = { payload, key };
+    create.mutate({ input, key });
+  }
+
+  return <>
+    <PageHeader title="Communities" />
+    <form className="card login-form" onSubmit={submit}>
+      <h2>Create community</h2>
+      <fieldset disabled={create.isPending} className="login-form">
+        <label htmlFor="community-name">Display name</label>
+        <input id="community-name" required maxLength={200} value={name} onChange={(event) => setName(event.target.value)} />
+        <label htmlFor="community-id">Community ID</label>
+        <input id="community-id" required maxLength={64} pattern="[a-z0-9]+(?:(?:_|-)[a-z0-9]+)*"
+          aria-describedby="community-id-help" value={communityId} onChange={(event) => setCommunityId(event.target.value)} />
+        <small id="community-id-help" className="muted">Use lowercase letters, digits, hyphens, or underscores. Example: gs_centriq.</small>
+        <label htmlFor="community-locale">Default locale</label>
+        <input id="community-locale" required maxLength={16} pattern="[A-Za-z]{2,8}(?:-[A-Za-z0-9]{1,8})*"
+          value={defaultLocale} onChange={(event) => setDefaultLocale(event.target.value)} />
+        <button type="submit" className="btn btn-primary" disabled={!name.trim()}>{create.isPending ? 'Creating…' : 'Create community'}</button>
+      </fieldset>
+      {create.error && <p role="alert" className="form-error">
+        {create.error instanceof ApiError && create.error.code === 'COMMUNITY_ID_ALREADY_EXISTS'
+          ? 'That community ID is already in use.' : errorMessage(create.error)}
+      </p>}
+      {create.data && <p role="status">{create.data.name} was created. {hasPermission('ADMIN_PROVISION') && <Link to="/manage-admins">Grant its first admin access</Link>}</p>}
+    </form>
+    <section className="card">
+      <h2>Active communities</h2>
+      {context.communities.length === 0 ? <p className="muted">No active communities.</p> : <ul>
+        {context.communities.map((community) => <li key={community.communityId}>{community.name} <span className="muted">({community.communityId})</span></li>)}
+      </ul>}
+    </section>
+  </>;
+}
