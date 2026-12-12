@@ -62,7 +62,7 @@ export function Events() {
         actions={hasPermission('EVENT_MANAGE') && <button className="btn btn-primary" onClick={() => setParams({ new: '1' })}><Icon name="plus" /> New event</button>} />
       <section className="card">
         <div className="toolbar">
-          <input type="search" aria-label="Search events" placeholder="Search by name or venue" value={search} onChange={(e) => { setSearch(e.target.value); pager.setPage(1); }} />
+          <input type="search" aria-label="Search events" placeholder="Search by name or place" value={search} onChange={(e) => { setSearch(e.target.value); pager.setPage(1); }} />
           <select aria-label="Filter by status" value={status} onChange={(e) => { setStatus(e.target.value as EventStatus | ''); pager.setPage(1); }}>
             <option value="">All statuses</option>
             {EVENT_STATUSES.map((value) => <option key={value} value={value}>{statusLabel(value)}</option>)}
@@ -80,7 +80,7 @@ export function Events() {
                 <SortableHeader label="Event" active={sort.key === 'name'} direction={sort.direction} onSort={() => changeSort('name')} />
                 <SortableHeader label="When" active={sort.key === 'startsAt'} direction={sort.direction} onSort={() => changeSort('startsAt')} />
                 <SortableHeader label="Attendees" active={sort.key === 'attendeeCount'} direction={sort.direction} onSort={() => changeSort('attendeeCount')} />
-                <th>Live mode</th>
+                <th>Go Live</th>
                 <SortableHeader label="Status" active={sort.key === 'status'} direction={sort.direction} onSort={() => changeSort('status')} />
                 <th><span className="sr-only">Actions</span></th>
               </tr></thead>
@@ -91,7 +91,7 @@ export function Events() {
                   const zone = eventTimeZone(e.venueId, venues.data);
                   return (
                     <tr key={e.eventId}>
-                      <td><Link className="record-link" to={communityUrl(community.communityId, `events/${encodeURIComponent(e.eventId)}`)}><strong>{e.name}</strong></Link><span className="sub">{e.venue ?? 'Venue to be confirmed'}</span></td>
+                      <td><Link className="record-link" to={communityUrl(community.communityId, `events/${encodeURIComponent(e.eventId)}`)}><strong>{e.name}</strong></Link><span className="sub">{e.venue ?? 'Place to be confirmed'}</span></td>
                       <td>{fmtDate(e.startsAt, zone)}<span className="sub">Ends {fmtDate(e.endsAt, zone)} · {zone}</span></td>
                       <td>{e.attendeeCount}{e.liveCount > 0 && <span className="sub"><span className="live-dot" />{e.liveCount} live</span>}</td>
                       <td>{e.liveModeEnabled ? 'Enabled' : 'Off'}</td>
@@ -195,16 +195,16 @@ function EventForm({ event, onClose, onSaved }: { event: AdminEvent | null; onCl
         <label className="full">Description <span className="hint">Optional, up to 2000 characters</span>
           <textarea value={form.description} onChange={(e) => set('description', e.target.value)} maxLength={2000} />
         </label>
-        <p id="event-time-zone" className="full muted form-note">{awaitingZone ? 'Loading the venue time zone…' : `Times shown in ${zone}. ${form.venueId && !venues.data?.some((venue) => venue.venueId === form.venueId) && addedVenue?.venueId !== form.venueId ? 'Venue time zone unavailable. Confirm the UTC times before saving.' : 'If you change the venue, check the times before saving.'}`}</p>
+        <p id="event-time-zone" className="full muted form-note">{awaitingZone ? 'Loading the place’s time zone…' : `Times shown in ${zone}. ${form.venueId && !venues.data?.some((venue) => venue.venueId === form.venueId) && addedVenue?.venueId !== form.venueId ? 'Place time zone unavailable. Confirm the UTC times before saving.' : 'If you change the place, check the times before saving.'}`}</p>
         <label>Start time
           <input aria-describedby="event-time-zone" type="datetime-local" value={startsInput} disabled={awaitingZone} onChange={(e) => set('startsAt', e.target.value)} required />
         </label>
         <label>End time
           <input aria-describedby="event-time-zone" type="datetime-local" value={endsInput} disabled={awaitingZone} onChange={(e) => set('endsAt', e.target.value)} required />
         </label>
-        {canReadVenues && <label className="full">Venue {hasPermission('VENUE_MANAGE') && <span className="hint">Missing one? <button type="button" className="link-btn" style={{ padding: 0 }} onClick={() => setAddingVenue(true)}>Add a venue</button></span>}
+        {canReadVenues && <label className="full">Place {hasPermission('VENUE_MANAGE') && <span className="hint">Missing one? <button type="button" className="link-btn" style={{ padding: 0 }} onClick={() => setAddingVenue(true)}>Add a place</button></span>}
           <select value={form.venueId} onChange={(e) => set('venueId', e.target.value)}>
-            <option value="">Venue to be confirmed</option>
+            <option value="">Place to be confirmed</option>
             {form.venueId && !venues.data?.some((v) => v.venueId === form.venueId && v.status === 'ACTIVE') &&
               <option value={form.venueId}>{event?.venue ?? form.venueId}</option>}
             {(venues.data ?? []).filter((v) => v.status === 'ACTIVE').map((v) => (

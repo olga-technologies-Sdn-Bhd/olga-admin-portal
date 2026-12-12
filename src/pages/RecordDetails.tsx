@@ -101,7 +101,7 @@ export function ModerationDetails() {
   const query = useQuery({ queryKey: ['reports', community.communityId], queryFn: () => getReports(community.communityId) });
   const value = query.data?.find((item) => item.reportId === id);
   if (!value) return <Missing loading={query.isLoading} error={query.error} label="Report" />;
-  return <><PageHeader title={value.subjectDisplayName || 'Moderation report'} actions={back(communityUrl(community.communityId, 'moderation'), 'Back to moderation')} />
+  return <><PageHeader title={value.subjectDisplayName || 'Moderation report'} actions={back(communityUrl(community.communityId, 'moderation'), 'Back to reports')} />
     <section className="card pad detail-page"><div className="detail-grid">
       <div><span>Status</span><Badge value={value.status} /></div><div><span>Priority</span><Badge value={value.priority} /></div>
       <div><span>Subject</span><strong>{value.subjectDisplayName ?? value.subjectMemberId ?? 'Unknown'}</strong></div><div><span>Source</span><strong>{statusLabel(value.sourceType)}</strong></div>

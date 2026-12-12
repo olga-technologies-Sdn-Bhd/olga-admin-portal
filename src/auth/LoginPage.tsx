@@ -45,17 +45,18 @@ export function LoginPage(props: Props) {
   return (
     <div className="login-screen">
       <aside className="login-hero">
-        <div className="brand"><span className="logo">O</span> OL-GA Admin</div>
-        <div style={{ position: 'relative', zIndex: 1 }}>
-          <h2>Manage your OL-GA company</h2>
-          <p>Run events, manage members, and review moderation and privacy requests.</p>
+        <div className="brand"><span className="logo" aria-hidden /> Ol-ga Admin</div>
+        <div>
+          <h2>Manage your Ol-ga workspace</h2>
+          <p>Run events, manage people and places, and review reports and privacy requests.</p>
         </div>
       </aside>
       <div className="login-side">
       <div className="login-theme"><ThemeToggle /></div>
       <div className="login-panel">
         <div className="login-brand">
-          <h1>Sign in to OL-GA Admin</h1>
+          <span className="logo" aria-hidden />
+          <h1>Sign in to Ol-ga Admin</h1>
         </div>
 
         {props.mode === 'entra' ? (

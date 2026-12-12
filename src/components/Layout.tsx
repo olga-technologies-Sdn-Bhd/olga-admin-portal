@@ -27,7 +27,7 @@ export function Layout() {
     <a href="#main" className="skip-link">Skip to content</a>
     <aside className="sidebar">
       <div className="sidebar-head">
-        <div className="brand"><span className="logo" aria-hidden>O</span> OL-GA Admin</div>
+        <div className="brand"><span className="logo" aria-hidden /> Ol-ga Admin</div>
         <button type="button" className="sidebar-toggle btn btn-sm" aria-expanded={menuOpen} aria-controls="portal-navigation"
           onClick={() => setMenuPath(menuOpen ? null : pathname)}>{menuOpen ? 'Close menu' : 'Menu'}</button>
       </div>
@@ -35,7 +35,7 @@ export function Layout() {
         <div className="workspace-meta"><span className="nav-label">Workspace</span>
           <span className={`env env-${target}`}>{proxied ? `Local → ${envLabel[target]}` : envLabel[target]}</span>
         </div>
-        {!community && <strong>OL-GA platform</strong>}
+        {!community && <strong>Ol-ga platform</strong>}
         {showSelector ? <select aria-label="Company" value={community?.communityId ?? ''} onChange={(event) => void switchCommunity(event.target.value)}>
           {!community && <option value="">Switch to a company</option>}
           {activeCompanies.map((value) => <option key={value.communityId} value={value.communityId}>{value.name}</option>)}
@@ -51,7 +51,7 @@ export function Layout() {
         </>}
         {hasPermission('ADMIN_PROVISION') && <NavLink to="/manage-admins" onClick={() => setMenuPath(null)} className={({ isActive }) => isActive ? 'active' : undefined}><Icon name="shield" /> Manage admins</NavLink>}
         {context.isPlatformAdmin && hasPermission('SCI_ADMIN') && <>
-          <div className="nav-label">OL-GA platform</div>
+          <div className="nav-label">Ol-ga platform</div>
           <NavLink to="/platform/communities" onClick={() => setMenuPath(null)} className={({ isActive }) => isActive ? 'active' : undefined}><Icon name="users" /> Communities</NavLink>
           <NavLink to="/platform/sci" onClick={() => setMenuPath(null)} className={({ isActive }) => isActive ? 'active' : undefined}><Icon name="activity" /> SCI governance</NavLink>
           <NavLink to="/platform/system" onClick={() => setMenuPath(null)} className={({ isActive }) => isActive ? 'active' : undefined}><Icon name="settings" /> System</NavLink>
