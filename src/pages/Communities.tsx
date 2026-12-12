@@ -42,31 +42,36 @@ export function Communities() {
 
   return <>
     <PageHeader title="Communities" />
-    <form className="card login-form" onSubmit={submit}>
-      <h2>Create community</h2>
-      <fieldset disabled={create.isPending} className="login-form">
-        <label htmlFor="community-name">Display name</label>
-        <input id="community-name" required maxLength={200} value={name} onChange={(event) => setName(event.target.value)} />
-        <label htmlFor="community-id">Community ID</label>
-        <input id="community-id" required maxLength={64} pattern="[a-z0-9]+(?:(?:_|-)[a-z0-9]+)*"
-          aria-describedby="community-id-help" value={communityId} onChange={(event) => setCommunityId(event.target.value)} />
-        <small id="community-id-help" className="muted">Use lowercase letters, digits, hyphens, or underscores. Example: gs_centriq.</small>
-        <label htmlFor="community-locale">Default locale</label>
-        <input id="community-locale" required maxLength={16} pattern="[A-Za-z]{2,8}(?:-[A-Za-z0-9]{1,8})*"
-          value={defaultLocale} onChange={(event) => setDefaultLocale(event.target.value)} />
-        <button type="submit" className="btn btn-primary" disabled={!name.trim()}>{create.isPending ? 'Creating…' : 'Create community'}</button>
-      </fieldset>
-      {create.error && <p role="alert" className="form-error">
-        {create.error instanceof ApiError && create.error.code === 'COMMUNITY_ID_ALREADY_EXISTS'
-          ? 'That community ID is already in use.' : errorMessage(create.error)}
-      </p>}
-      {create.data && <p role="status">{create.data.name} was created. {hasPermission('ADMIN_PROVISION') && <Link to="/manage-admins">Grant its first admin access</Link>}</p>}
-    </form>
-    <section className="card">
-      <h2>Active communities</h2>
-      {context.communities.length === 0 ? <p className="muted">No active communities.</p> : <ul>
-        {context.communities.map((community) => <li key={community.communityId}>{community.name} <span className="muted">({community.communityId})</span></li>)}
-      </ul>}
-    </section>
+    <div className="community-workspace">
+      <form className="card pad form-panel" onSubmit={submit}>
+        <h2>Create community</h2>
+        <fieldset disabled={create.isPending} className="form compact-form">
+          <label>Display name<input id="community-name" required maxLength={200} value={name} onChange={(event) => setName(event.target.value)} /></label>
+          <div className="form-field-group">
+            <label>Community ID
+              <input id="community-id" required maxLength={64} pattern="[a-z0-9]+(?:(?:_|-)[a-z0-9]+)*"
+                aria-describedby="community-id-help" value={communityId} onChange={(event) => setCommunityId(event.target.value)} />
+            </label>
+            <small id="community-id-help" className="muted">Use lowercase letters, digits, hyphens, or underscores. Example: gs_centriq.</small>
+          </div>
+          <label className="locale-field">Default locale
+            <input id="community-locale" required maxLength={16} pattern="[A-Za-z]{2,8}(?:-[A-Za-z0-9]{1,8})*"
+              value={defaultLocale} onChange={(event) => setDefaultLocale(event.target.value)} />
+          </label>
+          <div className="actions"><button type="submit" className="btn btn-primary" disabled={!name.trim()}>{create.isPending ? 'Creating…' : 'Create community'}</button></div>
+        </fieldset>
+        {create.error && <p role="alert" className="form-error">
+          {create.error instanceof ApiError && create.error.code === 'COMMUNITY_ID_ALREADY_EXISTS'
+            ? 'That community ID is already in use.' : errorMessage(create.error)}
+        </p>}
+        {create.data && <p className="form-result" role="status">{create.data.name} was created. {hasPermission('ADMIN_PROVISION') && <Link to="/manage-admins">Grant its first admin access</Link>}</p>}
+      </form>
+      <section className="card">
+        <div className="card-head"><h2>Active communities</h2></div>
+        {context.communities.length === 0 ? <p className="muted pad">No active communities.</p> : <ul className="community-list">
+          {context.communities.map((community) => <li key={community.communityId}><strong>{community.name}</strong><code className="muted">{community.communityId}</code></li>)}
+        </ul>}
+      </section>
+    </div>
   </>;
 }

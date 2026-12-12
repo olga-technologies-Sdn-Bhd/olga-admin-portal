@@ -196,7 +196,7 @@ export function SciGovernance() {
         <div><span>Relationship inactivity</span><strong>{config.relationshipInactivityDays} days</strong></div><div><span>Outcome validity</span><strong>{config.outcomeValidityDays} days</strong></div>
       </div>
     </section>}
-    <section className="card pad"><h2>Propose a scoring change</h2>
+    <section className="card pad form-panel form-panel-wide"><h2>Propose a scoring change</h2>
       <form onSubmit={(event) => void submit(event)} className="form">
         <label>Change type<select value={changeType} onChange={(e) => selectType(e.target.value as SciChangeType)}>
           {(Object.keys(changeTypes) as SciChangeType[]).map((type) => <option key={type} value={type}>{sciChangeLabel(type)}</option>)}

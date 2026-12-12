@@ -1,4 +1,5 @@
 import { Component, createContext, useCallback, useContext, useEffect, useRef, useState, type ErrorInfo, type ReactNode } from 'react';
+import { Modal } from './ui';
 
 // ---------- Toasts ----------
 
@@ -35,7 +36,6 @@ const ConfirmContext = createContext<(o: ConfirmOptions) => Promise<boolean>>(as
 export function ConfirmProvider({ children }: { children: ReactNode }) {
   const [pending, setPending] = useState<Pending | null>(null);
   const pendingRef = useRef<Pending | null>(null);
-  const dialogRef = useRef<HTMLDialogElement>(null);
   const confirm = useCallback((options: ConfirmOptions) => {
     if (pendingRef.current) return Promise.resolve(false);
     return new Promise<boolean>((resolve) => {
@@ -50,15 +50,9 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
     pendingRef.current = null;
   }, []);
 
-  useEffect(() => {
-    const d = dialogRef.current;
-    if (pending && d && !d.open) d.showModal?.();
-  }, [pending]);
-
   const close = (ok: boolean) => {
     pendingRef.current?.resolve(ok);
     pendingRef.current = null;
-    dialogRef.current?.close?.();
     setPending(null);
   };
 
@@ -66,9 +60,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
     <ConfirmContext.Provider value={confirm}>
       {children}
       {pending && (
-        <dialog ref={dialogRef} className="dialog" onCancel={(e) => { e.preventDefault(); close(false); }} aria-labelledby="confirm-title">
-          <h2 id="confirm-title">{pending.title}</h2>
-          <p>{pending.message}</p>
+        <Modal title={pending.title} subtitle={pending.message} onClose={() => close(false)}>
           {pending.details}
           <div className="dialog-actions">
             <button className="btn" onClick={() => close(false)} autoFocus>Cancel</button>
@@ -76,7 +68,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
               {pending.confirmLabel ?? 'Confirm'}
             </button>
           </div>
-        </dialog>
+        </Modal>
       )}
     </ConfirmContext.Provider>
   );

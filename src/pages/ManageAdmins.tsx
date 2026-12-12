@@ -49,24 +49,25 @@ export function ManageAdmins() {
   return <>
     <PageHeader title="Manage admins" />
     <QueryState isLoading={communities.isLoading} error={communities.error} />
-    {communities.isSuccess && <form className="card login-form" onSubmit={review}>
-      <label htmlFor="admin-work-email">Work email</label>
-      <input id="admin-work-email" type="email" required value={workEmail} disabled={busy || !!confirmation} onChange={(event) => { setWorkEmail(event.target.value); grant.reset(); lookup.reset(); }} />
-      <label htmlFor="admin-company">Company</label>
-      <select id="admin-company" required value={communityId} disabled={busy || !!confirmation} onChange={(event) => { setCommunityId(event.target.value); grant.reset(); }}>
+    {communities.isSuccess && <form className="card pad form-panel form compact-form" onSubmit={review}>
+      <label>Work email
+        <input id="admin-work-email" type="email" required value={workEmail} disabled={busy || !!confirmation} onChange={(event) => { setWorkEmail(event.target.value); grant.reset(); lookup.reset(); }} />
+      </label>
+      <label>Company<select id="admin-company" required value={communityId} disabled={busy || !!confirmation} onChange={(event) => { setCommunityId(event.target.value); grant.reset(); }}>
         <option value="">Select a company</option>
         {companies.map((company) => <option key={company.communityId} value={company.communityId}>{company.name}</option>)}
-      </select>
+      </select></label>
       {lookup.error && <p role="alert" className="form-error">{provisioningError(lookup.error)}</p>}
       {grant.error && <p role="alert" className="form-error">{provisioningError(grant.error)}</p>}
-      {grant.isSuccess && <p role="status">Community admin access granted.</p>}
+      {grant.isSuccess && <p className="form-result" role="status">Community admin access granted.</p>}
       {confirmation ? <>
-        {selectedCompany ? <>
-          <p>Grant community admin access for {selectedCompany.name} to {confirmation.account.displayName} ({confirmation.account.workEmail})?</p>
-          <button type="button" className="btn btn-primary" disabled={busy} onClick={() => grant.mutate({ ...confirmation, company: selectedCompany.communityId })}>{grant.isPending ? 'Granting access…' : 'Grant access'}</button>
-        </> : <p role="alert">The selected company is no longer available.</p>}
-        <button type="button" className="btn" disabled={busy} onClick={() => { setConfirmation(null); grant.reset(); }}>Cancel</button>
-      </> : <button type="submit" className="btn btn-primary" disabled={busy || !selectedCompany}>{lookup.isPending ? 'Finding account…' : 'Review access'}</button>}
+        {selectedCompany ? <p className="form-note">Grant community admin access for {selectedCompany.name} to {confirmation.account.displayName} ({confirmation.account.workEmail})?</p>
+          : <p className="form-note" role="alert">The selected company is no longer available.</p>}
+        <div className="actions">
+          <button type="button" className="btn" disabled={busy} onClick={() => { setConfirmation(null); grant.reset(); }}>Cancel</button>
+          {selectedCompany && <button type="button" className="btn btn-primary" disabled={busy} onClick={() => grant.mutate({ ...confirmation, company: selectedCompany.communityId })}>{grant.isPending ? 'Granting access…' : 'Grant access'}</button>}
+        </div>
+      </> : <div className="actions"><button type="submit" className="btn btn-primary" disabled={busy || !selectedCompany}>{lookup.isPending ? 'Finding account…' : 'Review access'}</button></div>}
     </form>}
   </>;
 }

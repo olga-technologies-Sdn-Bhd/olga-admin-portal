@@ -3,14 +3,14 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, Navigate, Outlet, useMatch, useNavigate } from 'react-router-dom';
 import { getAdminContext } from '../api/admin';
 import type { AdminContext as AdminContextValue } from '../api/types';
-import { QueryState } from '../components/ui';
+import { LoadingState, QueryState } from '../components/ui';
 import { ConfirmProvider } from '../components/feedback';
 import { communityUrl, PortalAdminContext, useAdminContext } from './adminContextState';
 import { companyLandingPage } from './navigation';
 
 export function AdminContextGate({ children }: { children: ReactNode }) {
   const query = useQuery({ queryKey: ['admin-context'], queryFn: getAdminContext, staleTime: 60_000 });
-  if (query.isLoading) return <div className="center-screen"><p className="muted">Loading administrator access…</p></div>;
+  if (query.isLoading) return <div className="center-screen"><LoadingState label="Loading administrator access…" /></div>;
   if (query.error) return <div className="center-screen"><div className="card auth-card"><h1>Couldn’t load your access</h1><QueryState isLoading={false} error={query.error} /><button className="btn" onClick={() => void query.refetch()} disabled={query.isFetching}>Try again</button></div></div>;
   if (!query.data || (!query.data.communities.some((value) => value.status === 'ACTIVE') && !query.data.isPlatformAdmin && !query.data.permissions.includes('ADMIN_PROVISION'))) {
     return <AccessDenied message="Your administrator account has no active company access." />;

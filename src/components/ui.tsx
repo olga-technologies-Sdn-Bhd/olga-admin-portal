@@ -45,13 +45,16 @@ export function StatCard({ label, value, icon, tone: t = 'primary' }: { label: s
   );
 }
 
+export function LoadingState({ label = 'Loading…' }: { label?: string }) {
+  return <div className="loading-state" role="status">
+    <span className="logo loading-mark" aria-hidden="true" />
+    <span>{label}</span>
+  </div>;
+}
+
 export function QueryState({ isLoading, error, empty, emptyText = 'No results.', emptyIcon = 'check', onRetry }:
   { isLoading: boolean; error: unknown; empty?: boolean; emptyText?: string; emptyIcon?: IconName; onRetry?: () => void }) {
-  if (isLoading) return (
-    <div className="skeleton-list" aria-label="Loading" aria-busy="true">
-      <span /><span /><span />
-    </div>
-  );
+  if (isLoading) return <LoadingState />;
   if (error) return <div className="query-error pad"><p className="error" role="alert">Couldn’t load this information. {errorMessage(error)}</p>{onRetry && <button type="button" className="btn btn-sm" onClick={onRetry}>Try again</button>}</div>;
   if (empty) {
     return (
@@ -169,14 +172,20 @@ export function useNow() {
 /** Native <dialog> modal with a title bar. Rendered only while open. */
 export function Modal({ title, subtitle, onClose, wide, children }: { title: string; subtitle?: string; onClose: () => void; wide?: boolean; children: ReactNode }) {
   const titleId = useId();
+  const descriptionId = useId();
   const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => { const d = ref.current; if (d && !d.open) d.showModal?.(); }, []);
+  useEffect(() => {
+    const dialog = ref.current;
+    if (dialog && !dialog.open) dialog.showModal?.();
+    return () => { if (dialog?.open) dialog.close?.(); };
+  }, []);
   return (
-    <dialog ref={ref} className={`dialog${wide ? ' wide' : ''}`} onCancel={(e) => { e.preventDefault(); onClose(); }} aria-labelledby={titleId}>
+    <dialog ref={ref} className={`dialog${wide ? ' wide' : ''}`} onCancel={(e) => { e.preventDefault(); onClose(); }}
+      aria-labelledby={titleId} aria-describedby={subtitle ? descriptionId : undefined}>
       <div className="dialog-head">
         <div>
           <h2 id={titleId}>{title}</h2>
-          {subtitle && <span className="muted">{subtitle}</span>}
+          {subtitle && <p id={descriptionId} className="dialog-description">{subtitle}</p>}
         </div>
         <button type="button" className="icon-btn" onClick={onClose} aria-label="Close"><Icon name="x" /></button>
       </div>

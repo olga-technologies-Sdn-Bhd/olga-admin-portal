@@ -10,6 +10,7 @@ import { Layout } from './components/Layout';
 import { AdminContextGate, CommunityBoundary, CommunityIndex, EntryRoute, PermissionBoundary, PlatformBoundary } from './admin/AdminContext';
 import { ErrorBoundary, ToastProvider } from './components/feedback';
 import { applyTheme, storedTheme } from './components/ThemeToggle';
+import { LoadingState } from './components/ui';
 import './styles.css';
 
 const page = <K extends string>(load: () => Promise<Record<K, React.ComponentType>>, name: K) =>
@@ -56,6 +57,7 @@ function createQueryClient() {
 applyTheme(storedTheme());
 
 const root = createRoot(document.getElementById('root')!);
+root.render(<div className="center-screen"><LoadingState label="Loading OL-GA Admin…" /></div>);
 
 async function bootstrap() {
   try {
@@ -82,7 +84,7 @@ async function bootstrap() {
             <ToastProvider>
               <BrowserRouter>
                 <AdminContextGate>
-                  <Suspense fallback={<p className="muted pad">Loading…</p>}>
+                  <Suspense fallback={<LoadingState />}>
                     <Routes>
                       <Route index element={<EntryRoute />} />
                       <Route path="communities/:communityId" element={<CommunityBoundary />}>
