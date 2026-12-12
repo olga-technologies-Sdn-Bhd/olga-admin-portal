@@ -7,6 +7,7 @@ import { config } from '../config';
 import { ErrorBoundary } from './feedback';
 import { Icon } from './icons';
 import { ThemeToggle } from './ThemeToggle';
+import { LoadingState } from './ui';
 
 const envLabel = { local: 'Local', dev: 'Development', staging: 'Staging', production: 'Production' } as const;
 
@@ -67,7 +68,7 @@ export function Layout() {
     </aside>
     <main className="content" id="main" tabIndex={-1}>
       {target === 'production' && !useMocks && <div className="prod-banner">Production workspace. Changes affect live data.</div>}
-      <ErrorBoundary><Suspense fallback={<p className="muted pad">Loading…</p>}><Outlet /></Suspense></ErrorBoundary>
+      <ErrorBoundary><Suspense fallback={<LoadingState />}><Outlet /></Suspense></ErrorBoundary>
     </main>
   </div>;
 }
