@@ -24,6 +24,7 @@ const Privacy = page(() => import('./pages/Privacy'), 'Privacy');
 const Audit = page(() => import('./pages/Audit'), 'Audit');
 const Settings = page(() => import('./pages/Settings'), 'Settings');
 const SciGovernance = page(() => import('./pages/SciGovernance'), 'SciGovernance');
+const ManageAdmins = page(() => import('./pages/ManageAdmins'), 'ManageAdmins');
 const NotFound = page(() => import('./pages/NotFound'), 'NotFound');
 const EventDetails = page(() => import('./pages/RecordDetails'), 'EventDetails');
 const MemberDetails = page(() => import('./pages/RecordDetails'), 'MemberDetails');
@@ -100,6 +101,9 @@ async function bootstrap() {
                           <Route path="settings" element={<PermissionBoundary permission="COMMUNITY_READ"><Settings /></PermissionBoundary>} />
                           <Route path="*" element={<NotFound />} />
                         </Route>
+                      </Route>
+                      <Route element={<Layout />}>
+                        <Route path="manage-admins" element={<PermissionBoundary permission="ADMIN_PROVISION"><ManageAdmins /></PermissionBoundary>} />
                       </Route>
                       <Route path="platform" element={<PlatformBoundary />}>
                         <Route element={<Layout />}>

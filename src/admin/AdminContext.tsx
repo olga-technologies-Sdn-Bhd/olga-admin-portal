@@ -12,7 +12,7 @@ export function AdminContextGate({ children }: { children: ReactNode }) {
   const query = useQuery({ queryKey: ['admin-context'], queryFn: getAdminContext, staleTime: 60_000 });
   if (query.isLoading) return <div className="center-screen"><p className="muted">Loading administrator access…</p></div>;
   if (query.error) return <div className="center-screen"><div className="card auth-card"><h1>Couldn’t load your access</h1><QueryState isLoading={false} error={query.error} /><button className="btn" onClick={() => void query.refetch()} disabled={query.isFetching}>Try again</button></div></div>;
-  if (!query.data || (!query.data.communities.some((value) => value.status === 'ACTIVE') && !query.data.isPlatformAdmin)) {
+  if (!query.data || (!query.data.communities.some((value) => value.status === 'ACTIVE') && !query.data.isPlatformAdmin && !query.data.permissions.includes('ADMIN_PROVISION'))) {
     return <AccessDenied message="Your administrator account has no active company access." />;
   }
   return <AdminContextRouter context={query.data}>{children}</AdminContextRouter>;
@@ -62,6 +62,7 @@ export function EntryRoute() {
   const { context } = useAdminContext();
   const active = context.communities.filter((value) => value.status === 'ACTIVE');
   if (active.length === 1) return <Navigate replace to={communityUrl(active[0].communityId, companyLandingPage(context.permissions))} />;
+  if (active.length === 0 && context.permissions.includes('ADMIN_PROVISION')) return <Navigate replace to="/manage-admins" />;
   if (active.length === 0) return context.isPlatformAdmin && context.permissions.includes('SCI_ADMIN')
     ? <Navigate replace to="/platform/sci" />
     : <AccessDenied message="Your administrator account has no available sections." />;
@@ -73,6 +74,7 @@ function CompanySelection() {
   return <div className="center-screen"><section className="card auth-card"><h1>Select a company</h1><p className="muted">Choose the company you want to administer.</p>
     {context.communities.filter((value) => value.status === 'ACTIVE').map((value) =>
       <button className="btn btn-block" key={value.communityId} onClick={() => void switchCommunity(value.communityId)}>{value.name}</button>)}
+    {context.permissions.includes('ADMIN_PROVISION') && <Link className="btn btn-block" to="/manage-admins">Manage admins</Link>}
   </section></div>;
 }
 

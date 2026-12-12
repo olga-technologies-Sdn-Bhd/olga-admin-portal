@@ -49,6 +49,7 @@ export function Layout() {
               <Icon name={item.icon} /> {item.label}
             </NavLink>)}
         </>}
+        {hasPermission('ADMIN_PROVISION') && <NavLink to="/manage-admins" onClick={() => setMenuPath(null)} className={({ isActive }) => isActive ? 'active' : undefined}><Icon name="shield" /> Manage admins</NavLink>}
         {context.isPlatformAdmin && hasPermission('SCI_ADMIN') && <>
           <div className="nav-label">OL-GA platform</div>
           <NavLink to="/platform/sci" onClick={() => setMenuPath(null)} className={({ isActive }) => isActive ? 'active' : undefined}><Icon name="activity" /> SCI governance</NavLink>

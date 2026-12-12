@@ -61,7 +61,7 @@ export function LoginPage(props: Props) {
         {props.mode === 'entra' ? (
           <>
             {error && <p className="form-error" role="alert">{error}</p>}
-            <button className="btn btn-primary btn-block" disabled={busy} onClick={() => void signInWithMicrosoft()}>{busy ? 'Opening Microsoft sign-in…' : 'Sign in with Microsoft'}</button>
+            <button className="btn btn-primary btn-block" disabled={busy} onClick={() => void signInWithMicrosoft()}>{busy ? 'Opening sign-in…' : 'Sign in with work email'}</button>
           </>
         ) : (
           <form className="login-form" onSubmit={submit} noValidate>
