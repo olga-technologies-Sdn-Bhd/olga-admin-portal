@@ -152,6 +152,22 @@ node -e "console.log(require('crypto').createHash('sha256').update(process.argv[
 
 ---
 
+### Admin provisioning
+
+The **Manage admins** page requires the `Olga.AdminProvisioner` Entra role plus normal admin access. A provisioner can grant access only to companies they can already administer. Targets must already have a direct `Olga.CommunityAdmin` assignment in the same environment's Entra API app. Core records each newly added grant in the company audit log.
+
+For `sreedharan@ol-ga.com`, run `./scripts/assign-admin-provisioner.ps1 -Environment dev` or use `prd` for production. For a new database, the database project's Full Setup includes an optional bootstrap. Run `SET olga.bootstrap_sreedharan_admin = 'on';` in the same database session before Full Setup to opt in. On an existing database with the admin tables, use `scripts/grant-community-admin-all.sql` to add access to all currently active companies. Rerun the SQL after adding companies if they should also be assigned to this account.
+
+Enable `AdminProvisioning__Enabled=true` on Core only after the database schema and the environment's managed identity are ready. The identity needs administrator consent for the Microsoft Graph application permissions `User.Read.All` and `Application.Read.All`. Configure `AdminProvisioning__ManagedIdentityClientId` and the following environment values on Core.
+
+| Core setting | Dev | Production |
+|---|---|---|
+| `AdminProvisioning__TenantId` | `9972baa6-9591-43d7-8b13-59da8e6f1a72` | `9972baa6-9591-43d7-8b13-59da8e6f1a72` |
+| `AdminProvisioning__ServicePrincipalId` | `1d1a94ae-89d5-4699-b204-560b69275bca` | `7c997552-4339-42ee-a86f-9168a45ae356` |
+| `AdminProvisioning__CommunityAdminRoleId` | `d80edaf2-6830-6d10-f51a-4d6b59a56566` | `f4892cfa-b4f2-e233-c208-c4c280f45255` |
+
+After assignment and deployment, sign out and sign back in to refresh the role in the access token.
+
 ## Scripts
 
 | Command | Description |
