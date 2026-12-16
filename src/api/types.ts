@@ -178,6 +178,7 @@ export interface PrivacyRequest extends Versioned {
   exportGeneratedAt?: string | null;
   privacyRequestId: string;
   memberId: string;
+  memberDisplayName?: string | null;
   requestType: string;
   status: PrivacyStatus;
   createdAt: string;

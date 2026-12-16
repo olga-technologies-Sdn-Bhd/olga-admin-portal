@@ -328,8 +328,9 @@ export function PrivacyDetails() {
     {hasPermission('PRIVACY_MANAGE') && <DetailActions resource="privacy" actions={actions} />}
   </div>} />
     <section className="card pad detail-page"><div className="detail-grid">
+      <div><span>Member</span><strong>{value.memberDisplayName || 'Member name unavailable'}</strong><span className="sub">Member ID {value.memberId}</span></div>
       <div><span>Status</span><Badge value={value.status} /></div><div><span>Request ID</span><code>{value.privacyRequestId}</code></div>
-      <div><span>Member</span><strong>{value.memberId}</strong></div><div><span>Received</span><strong>{fmtDate(value.createdAt)}</strong></div>
+      <div><span>Received</span><strong>{fmtDate(value.createdAt)}</strong></div>
       <div><span>Due</span><strong>{fmtDate(value.dueAt)}</strong></div><div><span>Completed</span><strong>{fmtDate(value.completedAt)}</strong></div>
     </div>
       {value.requestType === 'EXPORT' && <p>{value.exportGeneratedAt
