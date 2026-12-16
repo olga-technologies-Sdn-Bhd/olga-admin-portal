@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent } from 'react';
+import { useId, useRef, useState, type FormEvent } from 'react';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useSearchParams } from 'react-router-dom';
 import { createEvent, getEvent, getVenuePackages, getVenues, pageEvents, publishEvent, updateEvent } from '../api/admin';
@@ -96,8 +96,8 @@ export function Events() {
         <QueryState isLoading={events.isLoading} error={events.error} empty={events.isSuccess && rows.length === 0}
           emptyText={q || status ? 'No events match these filters.' : 'No events yet.'} emptyIcon="calendar" onRetry={() => void events.refetch()} />
         {rows.length > 0 && (
-          <div className="table-wrap" role="region" aria-label="Events" tabIndex={0}>
-            <table>
+          <div className="table-wrap events-table-wrap" role="region" aria-label="Events" tabIndex={0}>
+            <table className="events-table">
               <thead><tr>
                 <SortableHeader label="Event" active={sort.key === 'name'} direction={sort.direction} onSort={() => changeSort('name')} />
                 <SortableHeader label="When" active={sort.key === 'startsAt'} direction={sort.direction} onSort={() => changeSort('startsAt')} />
@@ -171,6 +171,7 @@ function EventForm({ event: initialEvent, onClose, onSaved }: { event: AdminEven
   }));
   const [error, setError] = useState<string | null>(null);
   const [addingVenue, setAddingVenue] = useState(false);
+  const formId = useId();
   const createRequest = useRef({ fingerprint: '', key: crypto.randomUUID() });
   const set = <K extends keyof typeof form>(k: K, v: (typeof form)[K]) => setForm((f) => ({ ...f, [k]: v }));
   const zone = eventTimeZone(form.venueId, addedVenue ? [addedVenue, ...(venues.data ?? [])] : venues.data);
@@ -258,8 +259,17 @@ function EventForm({ event: initialEvent, onClose, onSaved }: { event: AdminEven
   };
 
   return (
-    <Modal title={event ? 'Edit event' : 'New event'} onClose={onClose} wide>
-      <form className="form" onSubmit={(e) => void submit(e)} noValidate>
+    <Modal title={event ? 'Edit event' : 'New event'} onClose={onClose} wide actions={<>
+      {error && <p className="form-error" role="alert">{error}</p>}
+      <button type="button" className="btn" onClick={onClose}>Close</button>
+      {event ? (
+        <button type="submit" form={formId} className="btn btn-primary" disabled={save.isPending || awaitingZone}>{save.isPending ? 'Saving…' : 'Save changes'}</button>
+      ) : <>
+        <button type="submit" form={formId} className="btn" disabled={save.isPending || awaitingZone}>Save draft</button>
+        <button type="button" className="btn btn-primary" disabled={save.isPending || awaitingZone} onClick={(e) => void submit(e, true)}><Icon name="send" /> Review and publish</button>
+      </>}
+    </>}>
+      <form id={formId} className="form" onSubmit={(e) => void submit(e)} noValidate>
         <label className="full">Event name
           <input value={form.name} onChange={(e) => set('name', e.target.value)} maxLength={250} required autoFocus placeholder="e.g. Pune Founders Mixer" />
         </label>
@@ -304,16 +314,6 @@ function EventForm({ event: initialEvent, onClose, onSaved }: { event: AdminEven
           <input type="checkbox" checked={form.liveModeEnabled} onChange={(e) => set('liveModeEnabled', e.target.checked)} />
           Let members Go Live and find matches at this event
         </label>
-        {error && <p className="form-error full" role="alert">{error}</p>}
-        <div className="dialog-actions full">
-          <button type="button" className="btn" onClick={onClose}>Close</button>
-          {event ? (
-            <button type="submit" className="btn btn-primary" disabled={save.isPending || awaitingZone}>{save.isPending ? 'Saving…' : 'Save changes'}</button>
-          ) : <>
-            <button type="submit" className="btn" disabled={save.isPending || awaitingZone}>Save draft</button>
-            <button type="button" className="btn btn-primary" disabled={save.isPending || awaitingZone} onClick={(e) => void submit(e, true)}><Icon name="send" /> Review and publish</button>
-          </>}
-        </div>
       </form>
       {addingVenue && canReadVenues && hasPermission('VENUE_MANAGE') && <VenueForm onClose={() => setAddingVenue(false)} onCreated={(v) => { setAddedVenue(v); setForm((value) => ({ ...value, venueId: v.venueId, venuePackageId: '' })); }} />}
     </Modal>

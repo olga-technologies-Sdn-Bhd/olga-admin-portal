@@ -72,18 +72,17 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
       <ReasonConfirmContext.Provider value={confirmReason}>
       {children}
       {pending && (
-        <Modal title={pending.title} subtitle={pending.message} onClose={() => close(false)}>
+        <Modal title={pending.title} subtitle={pending.message} onClose={() => close(false)} actions={<>
+          <button type="button" className="btn" onClick={() => close(false)} autoFocus>Cancel</button>
+          <button type="button" className={`btn ${pending.danger ? 'btn-danger-solid' : 'btn-primary'}`} disabled={pending.withReason && !reason.trim()} onClick={() => close(true)}>
+            {pending.confirmLabel ?? 'Confirm'}
+          </button>
+        </>}>
           {pending.details}
           {pending.withReason && <div className="form compact-form"><label>Reason
             <span className="hint">Add a short operational reason. Avoid including sensitive personal information.</span>
             <textarea value={reason} maxLength={500} required onChange={(event) => setReason(event.target.value)} />
           </label></div>}
-          <div className="dialog-actions">
-            <button type="button" className="btn" onClick={() => close(false)} autoFocus>Cancel</button>
-            <button type="button" className={`btn ${pending.danger ? 'btn-danger-solid' : 'btn-primary'}`} disabled={pending.withReason && !reason.trim()} onClick={() => close(true)}>
-              {pending.confirmLabel ?? 'Confirm'}
-            </button>
-          </div>
         </Modal>
       )}
       </ReasonConfirmContext.Provider>

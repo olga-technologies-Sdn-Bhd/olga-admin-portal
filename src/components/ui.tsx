@@ -193,7 +193,7 @@ export function useNow() {
 }
 
 /** Native <dialog> modal with a title bar. Rendered only while open. */
-export function Modal({ title, subtitle, onClose, wide, children }: { title: string; subtitle?: string; onClose: () => void; wide?: boolean; children: ReactNode }) {
+export function Modal({ title, subtitle, onClose, wide, actions, children }: { title: string; subtitle?: string; onClose: () => void; wide?: boolean; actions?: ReactNode; children?: ReactNode }) {
   const titleId = useId();
   const descriptionId = useId();
   const ref = useRef<HTMLDialogElement>(null);
@@ -206,13 +206,14 @@ export function Modal({ title, subtitle, onClose, wide, children }: { title: str
     <dialog ref={ref} className={`dialog${wide ? ' wide' : ''}`} onCancel={(e) => { e.preventDefault(); onClose(); }}
       aria-labelledby={titleId} aria-describedby={subtitle ? descriptionId : undefined}>
       <div className="dialog-head">
-        <div>
-          <h2 id={titleId}>{title}</h2>
-          {subtitle && <p id={descriptionId} className="dialog-description">{subtitle}</p>}
-        </div>
+        <h2 id={titleId}>{title}</h2>
         <button type="button" className="icon-btn" onClick={onClose} aria-label="Close"><Icon name="x" /></button>
       </div>
-      <div className="dialog-body">{children}</div>
+      {(subtitle || children) && <div className="dialog-body">
+        {subtitle && <p id={descriptionId} className="dialog-description">{subtitle}</p>}
+        {children}
+      </div>}
+      {actions && <div className="dialog-actions dialog-footer">{actions}</div>}
     </dialog>
   );
 }
