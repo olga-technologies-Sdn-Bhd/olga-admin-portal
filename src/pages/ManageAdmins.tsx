@@ -17,8 +17,11 @@ function provisioningError(error: unknown) {
     ADMIN_DIRECTORY_ACCOUNT_AMBIGUOUS: 'More than one Entra account matches. Use the account’s sign-in address.',
     ADMIN_TARGET_COMMUNITY_ROLE_REQUIRED: 'Assign Olga.CommunityAdmin to this account in Entra before granting company access.',
     ADMIN_TARGET_PRINCIPAL_INACTIVE: 'This admin account is inactive. Ask an administrator to review it.',
+    ADMIN_DIRECTORY_ACCOUNT_DISABLED: 'This Entra account is disabled. Enable it before granting access.',
     ADMIN_DIRECTORY_ACCOUNT_CHANGED: 'The account changed. Cancel and look it up again.',
     ADMIN_DIRECTORY_UNAVAILABLE: 'The Entra directory is unavailable. Try again or contact support.',
+    ADMIN_DIRECTORY_WRITE_FORBIDDEN: 'Core does not have permission to invite users or assign the Entra role. Contact your Entra administrator.',
+    ADMIN_DIRECTORY_ROLE_ASSIGNMENT_FAILED: 'Entra did not confirm the role assignment. Try again to continue.',
   };
   const message = messages[error.code];
   return message ? `${message}${error.correlationId ? ` (ref ${error.correlationId})` : ''}` : errorMessage(error);
@@ -30,6 +33,8 @@ export function ManageAdmins() {
   const confirm = useConfirm();
   const toast = useToast();
   const revokeAttempt = useRef<{ fingerprint: string; key: string } | null>(null);
+  const inviteAttempt = useRef<{ fingerprint: string; key: string } | null>(null);
+  const canInviteAndGrant = context.isPlatformAdmin && context.permissions.includes('ADMIN_INVITE_AND_GRANT');
   const [workEmail, setWorkEmail] = useState('');
   const [communityId, setCommunityId] = useState('');
   const [confirmation, setConfirmation] = useState<{ account: DirectoryAccount; key: string } | null>(null);
@@ -68,13 +73,37 @@ export function ManageAdmins() {
       void queryClient.invalidateQueries({ queryKey: ['admin-grants', company] });
     },
   });
-  const busy = lookup.isPending || grant.isPending;
+  const inviteAndGrant = useMutation({
+    mutationFn: ({ email, company }: { email: string; company: string }) => {
+      const fingerprint = JSON.stringify([email, company]);
+      const attempt = inviteAttempt.current?.fingerprint === fingerprint
+        ? inviteAttempt.current : { fingerprint, key: crypto.randomUUID() };
+      inviteAttempt.current = attempt;
+      return request<{ invitationPending: boolean }>('POST', `${path}/invite-and-grant`,
+        { workEmail: email, communityId: company }, { idempotencyKey: attempt.key });
+    },
+    onSuccess: (_, { company }) => {
+      inviteAttempt.current = null;
+      void queryClient.invalidateQueries({ queryKey: ['admin-grants', company] });
+    },
+  });
+  const busy = lookup.isPending || grant.isPending || inviteAndGrant.isPending;
 
-  function review(event: FormEvent<HTMLFormElement>) {
+  async function review(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy || confirmation || !selectedCompany || !workEmail.trim()) return;
+    const email = workEmail.trim();
+    if (busy || confirmation || !selectedCompany || !email) return;
+    if (canInviteAndGrant) {
+      if (!await confirm({
+        title: 'Invite and grant access',
+        message: `Grant ${email} community administrator access for ${selectedCompany.name}? Entra will send an invitation if this email has no account.`,
+        confirmLabel: 'Invite and grant access',
+      })) return;
+      inviteAndGrant.mutate({ email, company: selectedCompany.communityId });
+      return;
+    }
     grant.reset();
-    lookup.mutate(workEmail.trim());
+    lookup.mutate(email);
   }
 
   return <>
@@ -82,15 +111,19 @@ export function ManageAdmins() {
     <QueryState isLoading={communities.isLoading} error={communities.error} />
     {communities.isSuccess && <form className="card pad form-panel form compact-form" onSubmit={review}>
       <label>Work email
-        <input id="admin-work-email" type="email" required value={workEmail} disabled={busy || !!confirmation} onChange={(event) => { setWorkEmail(event.target.value); grant.reset(); lookup.reset(); }} />
+        <input id="admin-work-email" type="email" required value={workEmail} disabled={busy || !!confirmation} onChange={(event) => { setWorkEmail(event.target.value); grant.reset(); lookup.reset(); inviteAndGrant.reset(); }} />
       </label>
-      <label>Company<select id="admin-company" required value={communityId} disabled={busy || !!confirmation} onChange={(event) => { setCommunityId(event.target.value); grant.reset(); }}>
+      <label>Company<select id="admin-company" required value={communityId} disabled={busy || !!confirmation} onChange={(event) => { setCommunityId(event.target.value); grant.reset(); inviteAndGrant.reset(); }}>
         <option value="">Select a company</option>
         {companies.map((company) => <option key={company.communityId} value={company.communityId}>{company.name}</option>)}
       </select></label>
       {lookup.error && <p role="alert" className="form-error">{provisioningError(lookup.error)}</p>}
       {grant.error && <p role="alert" className="form-error">{provisioningError(grant.error)}</p>}
       {grant.isSuccess && <p className="form-result" role="status">Community admin access granted.</p>}
+      {inviteAndGrant.error && <p role="alert" className="form-error">{provisioningError(inviteAndGrant.error)}</p>}
+      {inviteAndGrant.isSuccess && <p className="form-result" role="status">{inviteAndGrant.data.invitationPending
+        ? 'Community admin access granted. The guest must accept their Entra invitation before signing in.'
+        : 'Community admin access granted.'}</p>}
       {confirmation ? <>
         {selectedCompany ? <p className="form-note">Grant community admin access for {selectedCompany.name} to {confirmation.account.displayName} ({confirmation.account.workEmail})?</p>
           : <p className="form-note" role="alert">The selected company is no longer available.</p>}
@@ -98,7 +131,10 @@ export function ManageAdmins() {
           <button type="button" className="btn" disabled={busy} onClick={() => { setConfirmation(null); grant.reset(); }}>Cancel</button>
           {selectedCompany && <button type="button" className="btn btn-primary" disabled={busy} onClick={() => grant.mutate({ ...confirmation, company: selectedCompany.communityId })}>{grant.isPending ? 'Granting access…' : 'Grant access'}</button>}
         </div>
-      </> : <div className="actions"><button type="submit" className="btn btn-primary" disabled={busy || !selectedCompany}>{lookup.isPending ? 'Finding account…' : 'Review access'}</button></div>}
+      </> : <div className="actions"><button type="submit" className="btn btn-primary" disabled={busy || !selectedCompany}>
+        {canInviteAndGrant ? (inviteAndGrant.isPending ? 'Granting access…' : 'Invite and grant access')
+          : (lookup.isPending ? 'Finding account…' : 'Review access')}
+      </button></div>}
     </form>}
     {selectedCompany && <section className="card">
       <div className="card-head"><h2>Administrators for {selectedCompany.name}</h2></div>
