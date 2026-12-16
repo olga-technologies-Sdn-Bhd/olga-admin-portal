@@ -170,11 +170,18 @@ Enable `AdminProvisioning__Enabled=true` on Core only after the database schema 
 
 After assignment and deployment, sign out and sign back in to refresh the role in the access token.
 
-### Invite and grant access in Dev
+### Invite and grant access
 
-Platform Administrators can enter an email and select a company in **Manage admins**, then confirm **Invite and grant access**. Core reuses a matching Entra account or sends a guest invitation, ensures the Dev API's direct `Olga.CommunityAdmin` assignment, and saves the community grant. New guests must accept the invitation before signing in. Entra records the invitation and role assignment in its directory audit log, and Core records newly added community grants in the company audit log. If an operation fails, retry with the same email and company to continue after any Entra changes that already succeeded.
+Platform Administrators can enter an email and select a company in **Manage admins**, then confirm **Invite and grant access**. Core reuses a matching Entra account or sends a guest invitation, ensures a direct `Olga.CommunityAdmin` assignment for that environment's API, and saves the community grant. New guests must accept the invitation before signing in. Entra records the invitation and role assignment in its directory audit log, and Core records newly added community grants in the company audit log. If an operation fails, retry with the same email and company to continue after any Entra changes that already succeeded.
 
-To enable the action in Dev, keep `AdminProvisioning__Enabled=true` and configure `AdminProvisioning__InviteAndGrantEnabled=true` and `AdminProvisioning__InviteRedirectUrl=https://nice-smoke-058d45700.1.azurestaticapps.net/`. Core exposes the action only in its `Development` environment and only to Platform Administrators in the configured tenant. This implementation uses Microsoft Graph application permissions `User.Invite.All` and `AppRoleAssignment.ReadWrite.All`. The latter allows changes to app role assignments across the shared OL-GA workforce tenant. The Dev feature flag controls the portal and API action, while Entra controls the identity's tenant-wide Graph permissions. For ongoing use, prefer delegated role assignment scoped to the Dev enterprise app or an isolated test tenant. [Microsoft Graph permissions](https://learn.microsoft.com/en-us/graph/permissions-reference#approleassignmentreadwriteall) · [Entra app-scoped delegation](https://learn.microsoft.com/en-us/entra/identity/role-based-access-control/custom-enterprise-apps)
+Deploy Core and the portal first. Keep `AdminProvisioning__Enabled=true` and set `AdminProvisioning__InviteAndGrantEnabled=true` in each Core environment where the action should be available. Core exposes it to Platform Administrators in the configured tenant when running in `Development` or `Production`. Set `AdminProvisioning__InviteRedirectUrl` to the matching portal URL.
+
+| Environment | Invitation redirect URL |
+|---|---|
+| Dev | `https://nice-smoke-058d45700.1.azurestaticapps.net/` |
+| Production | `https://proud-pond-01e94fa00.3.azurestaticapps.net/` |
+
+The environment's Core identity also needs Microsoft Graph application permissions `User.Invite.All` and `AppRoleAssignment.ReadWrite.All`. The latter allows changes to app role assignments across the shared OL-GA workforce tenant. The feature flag controls the portal and API action, while Entra controls the identity's tenant-wide Graph permissions. For ongoing use, prefer delegated role assignment scoped to the relevant enterprise app. [Microsoft Graph permissions](https://learn.microsoft.com/en-us/graph/permissions-reference#approleassignmentreadwriteall) · [Entra app-scoped delegation](https://learn.microsoft.com/en-us/entra/identity/role-based-access-control/custom-enterprise-apps)
 
 ## Scripts
 
