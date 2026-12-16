@@ -10,6 +10,7 @@ export interface Versioned {
 }
 
 export interface AdminCommunity {
+  etag?: string;
   communityId: string;
   name: string;
   status: 'ACTIVE' | string;
@@ -26,6 +27,7 @@ export interface AdminContext {
 }
 
 export interface AuditEvent {
+  correlationId?: string | null;
   auditEventId: number;
   action: string;
   actorId: string | null;
@@ -50,6 +52,7 @@ export type EventStatus = 'DRAFT' | 'PUBLISHED' | 'ACTIVE' | 'COMPLETED' | 'CANC
 export const EVENT_STATUSES: EventStatus[] = ['DRAFT', 'PUBLISHED', 'ACTIVE', 'COMPLETED', 'CANCELLED'];
 
 export interface AdminEvent extends Versioned {
+  cancellationReason?: string | null;
   eventId: string;
   communityId: string;
   name: string;
@@ -65,6 +68,14 @@ export interface AdminEvent extends Versioned {
   liveCount: number;
   createdAt: string;
   updatedAt: string;
+  hostMemberId?: string | null;
+  origin?: 'ADMIN' | 'MEMBER';
+  capacity?: number | null;
+  minAttendees?: number | null;
+  theme?: string | null;
+  venuePackageId?: string | null;
+  venuePackage?: string | null;
+  customVenueText?: string | null;
 }
 
 export interface EventInput {
@@ -74,6 +85,20 @@ export interface EventInput {
   endsAt: string;
   venueId: string | null;
   liveModeEnabled: boolean;
+  hostMemberId?: string | null;
+  capacity?: number | null;
+  minAttendees?: number | null;
+  theme?: string | null;
+  venuePackageId?: string | null;
+  customVenueText?: string | null;
+}
+
+export interface EventReportSummary {
+  registrations: number;
+  checkIns: number;
+  noShows: number;
+  connectionsMade: number;
+  matches: number | null;
 }
 
 export interface Attendee {
@@ -105,9 +130,35 @@ export interface VenueInput {
   region: string | null;
 }
 
+export interface VenuePackage extends Versioned {
+  venuePackageId: string;
+  venueId: string;
+  name: string;
+  description: string | null;
+  priceMinor: number;
+  currency: string;
+  minGuests: number;
+  maxGuests: number;
+  status: 'ACTIVE' | 'RETIRED';
+}
+
+export interface VenuePackageInput {
+  venueId: string;
+  name: string;
+  description: string | null;
+  priceMinor: number;
+  currency: string;
+  minGuests: number;
+  maxGuests: number;
+  status?: 'ACTIVE' | 'RETIRED';
+}
+
 export type ReportStatus = 'OPEN' | 'TRIAGED' | 'ACTIONED' | 'CLOSED';
 
 export interface ModerationReport extends Versioned {
+  assignedAdminPrincipalId?: string | null;
+  assignedAdminName?: string | null;
+  escalatedAt?: string | null;
   reportId: string;
   sourceType: string;
   subjectMemberId: string | null;
@@ -123,6 +174,8 @@ export interface ModerationReport extends Versioned {
 export type PrivacyStatus = 'OPEN' | 'VERIFIED' | 'PROCESSING' | 'COMPLETED' | 'REJECTED';
 
 export interface PrivacyRequest extends Versioned {
+  canComplete?: boolean;
+  exportGeneratedAt?: string | null;
   privacyRequestId: string;
   memberId: string;
   requestType: string;

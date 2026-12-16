@@ -1,76 +1,88 @@
 import { useState } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
-import { getReports, setReportStatus } from '../api/admin';
+import { pageReports, setReportStatus } from '../api/admin';
 import { communityUrl, useAdminContext, useCommunity } from '../admin/adminContextState';
 import type { ModerationReport, ReportStatus } from '../api/types';
-import { Pagination, usePagination } from '../components/Pagination';
-import { useConfirm, useToast } from '../components/feedback';
+import { LoadMoreRecords } from '../components/Pagination';
+import { useReasonConfirm, useToast } from '../components/feedback';
 import { ActionMenu, Badge, ListCount, PageHeader, QueryState, errorMessage, fmtDate, statusLabel } from '../components/ui';
 
 export function Moderation() {
   const community = useCommunity();
-  const { hasPermission } = useAdminContext();
+  const { hasPermission, context } = useAdminContext();
   const qc = useQueryClient();
   const toast = useToast();
-  const confirm = useConfirm();
-  const [filter, setFilter] = useState<'active' | 'history' | 'all'>('active');
-  const reports = useQuery({ queryKey: ['reports', community.communityId], queryFn: () => getReports(community.communityId) });
+  const confirm = useReasonConfirm();
+  const [filter, setFilter] = useState<'active' | 'unassigned' | 'escalated' | 'history' | 'all'>('active');
+  const reports = useInfiniteQuery({
+    queryKey: ['reports', community.communityId, 'page', filter],
+    queryFn: ({ pageParam }) => pageReports(community.communityId, filter, pageParam),
+    initialPageParam: null as string | null,
+    getNextPageParam: (page) => page.nextCursor,
+  });
   const refresh = () => ['reports', 'stats', 'members'].forEach((k) => qc.invalidateQueries({ queryKey: [k, community.communityId] }));
   const update = useMutation({
-    mutationFn: ({ r, s }: { r: ModerationReport; s: ReportStatus }) =>
-      setReportStatus(community.communityId, r.reportId, s, r.etag),
+    mutationFn: ({ r, s, reason }: { r: ModerationReport; s: ReportStatus; reason?: string }) =>
+      setReportStatus(community.communityId, r.reportId, s, r.etag, reason),
     onSuccess: (_, { s }) => { toast('success', s === 'ACTIONED' ? 'Action recorded.' : s === 'TRIAGED' ? 'Report marked as reviewed.' : 'Report closed.'); refresh(); },
     onError: (e) => toast('error', `Update failed: ${errorMessage(e)}`),
   });
-  const rows = (reports.data ?? []).filter((r) => filter === 'all' || (filter === 'active') === needsAttention(r));
-  const { pageRows, ...pager } = usePagination(rows);
+  const rows = (reports.data?.pages.flatMap((page) => page.items) ?? []).filter((r) => {
+    if (filter === 'all') return true;
+    if (filter === 'history') return !needsAttention(r);
+    return needsAttention(r) && (filter !== 'unassigned' || !r.assignedAdminPrincipalId)
+      && (filter !== 'escalated' || Boolean(r.escalatedAt));
+  });
 
   const markActioned = async (r: ModerationReport) => {
-    const ok = await confirm({ title: 'Record action taken?', message: `This closes the report about ${name(r)}. To change the member’s status, use People.`, confirmLabel: 'Record action taken' });
-    if (ok) update.mutate({ r, s: 'ACTIONED' });
+    const ok = await confirm({ title: 'Close case with action recorded?', message: `Describe the action already taken about ${name(r)}. This closes the case. To suspend a profile, go to People.`, confirmLabel: 'Record and close' });
+    if (ok) update.mutate({ r, s: 'ACTIONED', reason: ok });
   };
   const close = async (r: ModerationReport) => {
     const ok = await confirm({ title: 'Close without action?', message: `The report on ${name(r)} will be closed and no action taken.`, confirmLabel: 'Close report' });
-    if (ok) update.mutate({ r, s: 'CLOSED' });
+    if (ok) update.mutate({ r, s: 'CLOSED', reason: ok });
   };
 
   return (
     <>
-      <PageHeader title="Reports" subtitle="Review member reports and flagged content" />
+      <PageHeader title="Safety & moderation" subtitle="Investigate reports about member behavior and flagged content." />
       <section className="card">
         <div className="toolbar">
-          <div className="tabs" role="group" aria-label="Filter reports">
-            <button aria-pressed={filter === 'active'} onClick={() => { setFilter('active'); pager.setPage(1); }}>Needs attention</button>
-            <button aria-pressed={filter === 'history'} onClick={() => { setFilter('history'); pager.setPage(1); }}>History</button>
-            <button aria-pressed={filter === 'all'} onClick={() => { setFilter('all'); pager.setPage(1); }}>All reports</button>
+          <div className="tabs" role="group" aria-label="Filter safety cases">
+            <button aria-pressed={filter === 'active'} onClick={() => { setFilter('active'); }}>Needs attention</button>
+            <button aria-pressed={filter === 'unassigned'} onClick={() => setFilter('unassigned')}>Unassigned</button>
+            <button aria-pressed={filter === 'escalated'} onClick={() => setFilter('escalated')}>Escalated</button>
+            <button aria-pressed={filter === 'history'} onClick={() => { setFilter('history'); }}>Closed cases</button>
+            <button aria-pressed={filter === 'all'} onClick={() => { setFilter('all'); }}>All cases</button>
           </div>
           <ListCount count={reports.data ? rows.length : undefined} singular="report" />
         </div>
         <QueryState isLoading={reports.isLoading} error={reports.error} empty={reports.isSuccess && rows.length === 0}
-          emptyText={filter === 'active' ? 'No reports need attention.' : filter === 'history' ? 'No closed reports yet.' : 'No reports yet.'} emptyIcon="flag" onRetry={() => void reports.refetch()} />
+          emptyText={filter === 'unassigned' ? 'No unassigned safety cases.' : filter === 'escalated' ? 'No escalated cases need review.' : 'No safety cases in this queue.'} emptyIcon="flag" onRetry={() => void reports.refetch()} />
         {rows.length > 0 && (
-          <div className="table-wrap" role="region" aria-label="Reports" tabIndex={0}>
+          <div className="table-wrap" role="region" aria-label="Safety cases" tabIndex={0}>
             <table>
-              <thead><tr><th>Subject</th><th>Source</th><th>Content</th><th>Priority</th><th>Reported</th><th>Status</th><th><span className="sr-only">Actions</span></th></tr></thead>
+              <thead><tr><th>Subject</th><th>Report</th><th>Priority</th><th>Owner</th><th>Reported</th><th>Status</th><th><span className="sr-only">Actions</span></th></tr></thead>
               <tbody>
-                {pageRows.map((r) => {
+                {rows.map((r) => {
                   const open = needsAttention(r);
+                  const mayAct = hasPermission('MODERATION_MANAGE') && (!r.assignedAdminPrincipalId || r.assignedAdminPrincipalId === context.actorId);
                   const pending = update.isPending && update.variables?.r.reportId === r.reportId;
                   return (
                     <tr key={r.reportId}>
                       <td><Link className="record-link" to={communityUrl(community.communityId, `moderation/${encodeURIComponent(r.reportId)}`)}><strong>{name(r)}</strong></Link><span className="sub">{r.subjectMemberId ?? '—'}</span></td>
-                      <td>{statusLabel(r.sourceType)}</td>
-                      <td>{r.resourceType ? statusLabel(r.resourceType) : '—'}<span className="sub">{r.resourceId}</span></td>
-                      <td><Badge value={r.priority} /></td>
+                      <td>{statusLabel(r.sourceType)}<span className="sub">{r.resourceType ? statusLabel(r.resourceType) : 'No linked content'}{r.resourceId ? ` · ${r.resourceId}` : ''}</span></td>
+                      <td><Badge value={r.priority} />{r.escalatedAt && open && <span className="sub">Escalated for review</span>}</td>
+                      <td>{r.assignedAdminPrincipalId === context.actorId ? 'You' : r.assignedAdminPrincipalId ? 'Assigned' : 'Unassigned'}</td>
                       <td>{fmtDate(r.createdAt)}</td>
                       <td><Badge value={r.status} /></td>
                       <td>
                         <div className="row-actions">
-                          {hasPermission('MODERATION_MANAGE') && r.status === 'OPEN' && <button className="btn btn-sm" disabled={pending} onClick={() => update.mutate({ r, s: 'TRIAGED' })}>{pending ? 'Updating…' : 'Mark reviewed'}</button>}
-                          {hasPermission('MODERATION_MANAGE') && r.status === 'TRIAGED' && <button className="btn btn-sm" disabled={pending} onClick={() => void markActioned(r)}>{pending ? 'Updating…' : 'Record action taken'}</button>}
-                          {hasPermission('MODERATION_MANAGE') && open && <ActionMenu label={`More actions for ${name(r)}`}>
-                            {r.status === 'OPEN' && <button className="btn btn-sm" disabled={pending} onClick={() => void markActioned(r)}>Record action taken</button>}
+                          {mayAct && r.status === 'OPEN' && <button className="btn btn-sm" disabled={pending} onClick={() => update.mutate({ r, s: 'TRIAGED' })}>{pending ? 'Updating…' : 'Mark reviewed'}</button>}
+                          {mayAct && r.status === 'TRIAGED' && <button className="btn btn-sm" disabled={pending} onClick={() => void markActioned(r)}>{pending ? 'Updating…' : 'Record and close'}</button>}
+                          {mayAct && open && <ActionMenu label={`More actions for ${name(r)}`}>
+                            {r.status === 'OPEN' && <button className="btn btn-sm" disabled={pending} onClick={() => void markActioned(r)}>Record and close</button>}
                             <button className="btn btn-sm" disabled={pending} onClick={() => void close(r)}>Close without action</button>
                           </ActionMenu>}
                         </div>
@@ -82,7 +94,7 @@ export function Moderation() {
             </table>
           </div>
         )}
-        <Pagination {...pager} />
+        {reports.hasNextPage && <LoadMoreRecords pending={reports.isFetching} load={() => void reports.fetchNextPage()} />}
       </section>
     </>
   );

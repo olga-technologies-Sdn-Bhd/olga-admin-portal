@@ -1,4 +1,4 @@
-import type { AdminContext, AdminEvent, AdminMember, Attendee, DashboardStats, EventInput, ModerationReport, PrivacyRequest, SciChangeApproval, SciChangeProposal, Venue, VenueInput } from './types';
+import type { AdminContext, AdminEvent, AdminMember, Attendee, DashboardStats, EventInput, ModerationReport, PrivacyRequest, SciChangeApproval, SciChangeProposal, Venue, VenueInput, VenuePackage, VenuePackageInput } from './types';
 
 const day = 86_400_000;
 const iso = (offsetDays: number) => new Date(Date.now() + offsetDays * day).toISOString();
@@ -95,6 +95,23 @@ export function createEvent(input: EventInput, publish: boolean) {
 export function createVenue(input: VenueInput) {
   const row: Venue = { ...input, venueId: `ven_${crypto.randomUUID().slice(0, 8)}`, status: 'ACTIVE', etag: '"1"', createdAt: new Date().toISOString() };
   venues.push(row);
+  return delay(row);
+}
+
+const venuePackages: VenuePackage[] = [];
+
+export const listVenuePackages = (venueId?: string) => delay(venuePackages.filter((value) => !venueId || value.venueId === venueId));
+
+export function createVenuePackage(input: VenuePackageInput) {
+  const row: VenuePackage = { ...input, venuePackageId: `pkg_${crypto.randomUUID()}`, status: 'ACTIVE', etag: '"1"' };
+  venuePackages.push(row);
+  return delay(row);
+}
+
+export function updateVenuePackage(id: string, input: Omit<VenuePackageInput, 'venueId'>) {
+  const row = venuePackages.find((value) => value.venuePackageId === id);
+  if (!row) throw new Error('Venue package not found.');
+  Object.assign(row, input, { etag: nextEtag(row.etag) });
   return delay(row);
 }
 

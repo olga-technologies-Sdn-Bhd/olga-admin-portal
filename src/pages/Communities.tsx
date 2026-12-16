@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom';
 import { useAdminContext } from '../admin/adminContextState';
 import { ApiError, request } from '../api/client';
 import type { AdminCommunity } from '../api/types';
-import { PageHeader, errorMessage } from '../components/ui';
+import { Modal, PageHeader, errorMessage } from '../components/ui';
 
 type CommunityInput = Pick<AdminCommunity, 'communityId' | 'name' | 'defaultLocale'>;
 
@@ -14,6 +14,7 @@ export function Communities() {
   const [name, setName] = useState('');
   const [communityId, setCommunityId] = useState('');
   const [defaultLocale, setDefaultLocale] = useState('en');
+  const [editing, setEditing] = useState<AdminCommunity | null>(null);
   const attempt = useRef<{ payload: string; key: string } | null>(null);
   const create = useMutation({
     mutationFn: ({ input, key }: { input: CommunityInput; key: string }) =>
@@ -69,9 +70,45 @@ export function Communities() {
       <section className="card">
         <div className="card-head"><h2>Active communities</h2></div>
         {context.communities.length === 0 ? <p className="muted pad">No active communities.</p> : <ul className="community-list">
-          {context.communities.map((community) => <li key={community.communityId}><strong>{community.name}</strong><code className="muted">{community.communityId}</code></li>)}
+          {context.communities.map((community) => <li key={community.communityId}>
+            <strong>{community.name}</strong><code className="muted">{community.communityId}</code>
+            {context.isPlatformAdmin && community.etag && <div><button type="button" className="btn btn-sm" onClick={() => setEditing(community)}>Edit company</button></div>}
+          </li>)}
         </ul>}
       </section>
     </div>
+    {editing && <CompanyEdit key={editing.communityId} company={editing} close={() => setEditing(null)} />}
   </>;
+}
+
+function CompanyEdit({ company, close }: { company: AdminCommunity; close: () => void }) {
+  const queryClient = useQueryClient();
+  const [name, setName] = useState(company.name);
+  const [locale, setLocale] = useState(company.defaultLocale);
+  const attempt = useRef<{ fingerprint: string; key: string } | null>(null);
+  const save = useMutation({
+    mutationFn: () => {
+      const input = { name: name.trim(), defaultLocale: locale.trim() };
+      const fingerprint = JSON.stringify(input);
+      const write = attempt.current?.fingerprint === fingerprint ? attempt.current : { fingerprint, key: crypto.randomUUID() };
+      attempt.current = write;
+      return request<AdminCommunity>('PUT', `/v1/platform-admin/communities/${encodeURIComponent(company.communityId)}`, input,
+        { ifMatch: company.etag, idempotencyKey: write.key });
+    },
+    onSuccess: async () => {
+      await Promise.all(['admin-context', 'admin-provisioning-communities'].map((key) => queryClient.invalidateQueries({ queryKey: [key] })));
+      close();
+    },
+  });
+  return <Modal title="Edit company" subtitle={company.communityId} onClose={() => { if (!save.isPending) close(); }}>
+    <form className="form compact-form" onSubmit={(event) => { event.preventDefault(); if (!save.isPending && name.trim()) save.mutate(); }}>
+      <label>Display name<input required maxLength={200} value={name} onChange={(event) => setName(event.target.value)} /></label>
+      <label>Default locale<input required maxLength={16} pattern="[A-Za-z]{2,8}(?:-[A-Za-z0-9]{1,8})*" value={locale} onChange={(event) => setLocale(event.target.value)} /></label>
+      {save.error && <p className="form-error" role="alert">{errorMessage(save.error)}</p>}
+      <div className="dialog-actions">
+        <button type="button" className="btn" disabled={save.isPending} onClick={close}>Cancel</button>
+        <button type="submit" className="btn btn-primary" disabled={save.isPending || !name.trim()}>{save.isPending ? 'Saving…' : 'Save changes'}</button>
+      </div>
+    </form>
+  </Modal>;
 }

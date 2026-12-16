@@ -147,14 +147,29 @@ export function ActionMenu({ label = 'More actions', children }: { label?: strin
   );
 }
 
+const adminErrorCopy: Record<string, string> = {
+  PRIVACY_COMPLETION_EVIDENCE_REQUIRED: 'Complete the required work and record its evidence before closing this request.',
+  REPORT_WORKFLOW_CONFLICT: 'This case has changed. Refresh it before assigning or escalating it.',
+  REPORT_ASSIGNED_TO_ANOTHER_ADMIN: 'This case is assigned to another administrator. Ask them to release it or use the escalation workflow.',
+  ADMIN_REASON_REQUIRED: 'Enter a reason before saving this decision.',
+  ADMIN_SELF_REVOCATION_NOT_ALLOWED: 'Ask another authorized administrator to revoke your access.',
+  EVENT_HAS_ATTENDANCE_HISTORY: 'This event has registration or live-session history. Create a new event to reschedule it.',
+  EVENT_ALREADY_ENDED: 'This event has ended. Refresh to see the latest status.',
+  LIVE_SESSION_CHANGED: 'The attendee has a different live session now. Refresh before ending it.',
+  VENUE_IN_USE: 'Move or close the upcoming and live events at this venue before retiring it.',
+  VENUE_TIMEZONE_IN_USE: 'The time zone cannot change while an upcoming or live event uses this venue.',
+  VENUE_IMAGE_SIZE_INVALID: 'Choose a file no larger than 5 MB.',
+  VENUE_IMAGE_TYPE_INVALID: 'Choose a JPEG, PNG, or WebP image.',
+};
+
 export function errorMessage(error: unknown): string {
   if (error instanceof ApiError) {
-    const message = error.status === 401 ? 'Your session has expired. Sign in again.'
+    const message = adminErrorCopy[error.code] ?? (error.status === 401 ? 'Your session has expired. Sign in again.'
       : error.status === 403 ? 'You do not have permission for this action.'
       : error.status === 404 ? 'This record is unavailable.'
           : error.status === 409 ? 'This change is no longer available. Refresh the page and try again.'
             : error.status === 412 ? 'Someone updated this record. Refresh it and review the latest version.'
-              : `Try again. Error code: ${error.code}.`;
+              : `Try again. Error code: ${error.code}.`);
     return `${message}${error.correlationId ? ` (ref ${error.correlationId})` : ''}`;
   }
   return error instanceof Error ? error.message : String(error);
@@ -162,6 +177,14 @@ export function errorMessage(error: unknown): string {
 
 export const fmtDate = (iso: string | null, timeZone?: string) =>
   iso ? new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short', timeZone }) : '—';
+
+export function personalDataRequestLabel(type: string) {
+  const labels: Record<string, string> = {
+    ACCESS: 'Access personal data', CORRECT: 'Correct personal data', DELETE: 'Delete account data',
+    EXPORT: 'Download a copy of personal data', CONSENT_SUPPORT: 'Help with consent',
+  };
+  return labels[type] ?? statusLabel(type);
+}
 
 /** Timestamp captured once per mount, so render stays pure. */
 export function useNow() {
@@ -189,7 +212,7 @@ export function Modal({ title, subtitle, onClose, wide, children }: { title: str
         </div>
         <button type="button" className="icon-btn" onClick={onClose} aria-label="Close"><Icon name="x" /></button>
       </div>
-      {children}
+      <div className="dialog-body">{children}</div>
     </dialog>
   );
 }
