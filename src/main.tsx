@@ -8,7 +8,7 @@ import { initAuth, login } from './auth/msal';
 import { config, loadConfig } from './config';
 import { Layout } from './components/Layout';
 import { AdminContextGate, CommunityBoundary, CommunityIndex, EntryRoute, PermissionBoundary, PlatformBoundary } from './admin/AdminContext';
-import { ErrorBoundary, ToastProvider } from './components/feedback';
+import { ConfirmProvider, ErrorBoundary, ToastProvider } from './components/feedback';
 import { applyTheme, storedTheme } from './components/ThemeToggle';
 import { LoadingState } from './components/ui';
 import './styles.css';
@@ -106,7 +106,9 @@ async function bootstrap() {
                         </Route>
                       </Route>
                       <Route element={<Layout />}>
-                        <Route path="manage-admins" element={<PermissionBoundary permission="ADMIN_PROVISION"><ManageAdmins /></PermissionBoundary>} />
+                        <Route path="manage-admins" element={<PermissionBoundary permission="ADMIN_PROVISION">
+                          <ConfirmProvider><ManageAdmins /></ConfirmProvider>
+                        </PermissionBoundary>} />
                       </Route>
                       <Route path="platform" element={<PlatformBoundary />}>
                         <Route element={<Layout />}>
