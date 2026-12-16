@@ -23,6 +23,8 @@ function convertKeys(value: unknown, fn: (k: string) => string): unknown {
 }
 
 interface RequestOptions {
+  /** Return the successful response as text instead of decoding JSON. */
+  responseType?: 'text' | 'blob';
   /** Strong entity tag returned with the latest resource representation. */
   ifMatch?: string;
   /** Stable key for retries of one logical mutation. */
@@ -31,8 +33,9 @@ interface RequestOptions {
 
 export async function request<T>(method: string, path: string, body?: unknown, options: RequestOptions = {}): Promise<T> {
   const { apiBaseUrl, requestTimeoutMs } = config();
-  const headers: Record<string, string> = { Accept: 'application/json' };
-  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  const headers: Record<string, string> = { Accept: options.responseType === 'text' ? 'text/csv' : options.responseType === 'blob' ? 'image/webp' : 'application/json' };
+  const multipart = body instanceof FormData;
+  if (body !== undefined && !multipart) headers['Content-Type'] = 'application/json';
   // Olga.Core rejects /v1 writes without an idempotency key.
   if (method !== 'GET') headers['Idempotency-Key'] = options.idempotencyKey ?? crypto.randomUUID();
   if (options.ifMatch) headers['If-Match'] = options.ifMatch;
@@ -45,7 +48,7 @@ export async function request<T>(method: string, path: string, body?: unknown, o
     res = await fetch(`${apiBaseUrl}${path}`, {
       method,
       headers,
-      body: body === undefined ? undefined : JSON.stringify(convertKeys(body, toSnake)),
+      body: multipart ? body : body === undefined ? undefined : JSON.stringify(convertKeys(body, toSnake)),
       signal: AbortSignal.timeout(requestTimeoutMs),
     });
   } catch (e) {
@@ -66,6 +69,8 @@ export async function request<T>(method: string, path: string, body?: unknown, o
     throw new ApiError(res.status, code, res.headers.get('X-Correlation-Id'));
   }
   if (res.status === 204) return undefined as T;
+  if (options.responseType === 'text') return await res.text() as T;
+  if (options.responseType === 'blob') return await res.blob() as T;
   const value = convertKeys(await res.json(), toCamel) as T;
   const etag = res.headers.get('ETag');
   if (etag && value && typeof value === 'object' && !Array.isArray(value)) {

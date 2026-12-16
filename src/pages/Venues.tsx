@@ -1,18 +1,22 @@
 import { useRef, useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
-import { createVenue, getVenues } from '../api/admin';
+import { createVenue, createVenuePackage, getVenuePackages, getVenues, updateVenue, updateVenuePackage } from '../api/admin';
+import { mocksEnabled } from '../api/client';
 import { useAdminContext, useCommunity } from '../admin/adminContextState';
-import type { Venue } from '../api/types';
+import type { Venue, VenuePackage } from '../api/types';
 import { Pagination, usePagination } from '../components/Pagination';
-import { useToast } from '../components/feedback';
+import { useConfirm, useToast } from '../components/feedback';
 import { Icon } from '../components/icons';
-import { Badge, FilterSummary, ListCount, Modal, PageHeader, QueryState, errorMessage, fmtDate } from '../components/ui';
+import { VenueImageDialog } from '../components/VenueImageDialog';
+import { Badge, FilterSummary, ListCount, Modal, PageHeader, QueryState, errorMessage } from '../components/ui';
 
 const browserZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 const zones = [...new Set([browserZone, 'UTC', ...(Intl.supportedValuesOf?.('timeZone') ?? [])])];
 
 export function Venues() {
+  const [editingVenue, setEditingVenue] = useState<Venue | null>(null);
+  const [photoVenue, setPhotoVenue] = useState<Venue | null>(null);
   const community = useCommunity();
   const { hasPermission } = useAdminContext();
   const [params, setParams] = useSearchParams();
@@ -24,20 +28,20 @@ export function Venues() {
 
   return (
     <>
-      <PageHeader title="Places"
-        actions={hasPermission('VENUE_MANAGE') && <button className="btn btn-primary" onClick={() => setParams({ new: '1' })}><Icon name="plus" /> Add a place</button>} />
+      <PageHeader title="Venues"
+        actions={hasPermission('VENUE_MANAGE') && <button className="btn btn-primary" onClick={() => setParams({ new: '1' })}><Icon name="plus" /> Add a venue</button>} />
       <section className="card">
         <div className="toolbar">
-          <input type="search" aria-label="Search places" placeholder="Search by name, city or country" value={search} onChange={(e) => { setSearch(e.target.value); pager.setPage(1); }} />
-          <ListCount count={venues.data ? rows.length : undefined} singular="place" />
+          <input type="search" aria-label="Search venues" placeholder="Search by name, city or country" value={search} onChange={(e) => { setSearch(e.target.value); pager.setPage(1); }} />
+          <ListCount count={venues.data ? rows.length : undefined} singular="venue" />
         </div>
         <FilterSummary labels={q ? [`Search: ${search.trim()}`] : []} onClear={() => { setSearch(''); pager.setPage(1); }} />
         <QueryState isLoading={venues.isLoading} error={venues.error} empty={venues.isSuccess && rows.length === 0}
-          emptyText={q ? 'No places match your search.' : 'No places yet.'} emptyIcon="venue" onRetry={() => void venues.refetch()} />
+          emptyText={q ? 'No venues match your search.' : 'No venues yet.'} emptyIcon="venue" onRetry={() => void venues.refetch()} />
         {rows.length > 0 && (
-          <div className="table-wrap" role="region" aria-label="Places" tabIndex={0}>
+          <div className="table-wrap" role="region" aria-label="Venues" tabIndex={0}>
             <table>
-              <thead><tr><th>Place</th><th>Location</th><th>Time zone</th><th>Status</th><th>Added</th></tr></thead>
+              <thead><tr><th>Venue</th><th>Location</th><th>Time zone</th><th>Status</th>{(hasPermission('VENUE_MANAGE') || !mocksEnabled()) && <th><span className="sr-only">Actions</span></th>}</tr></thead>
               <tbody>
                 {pageRows.map((v) => (
                   <tr key={v.venueId}>
@@ -45,7 +49,10 @@ export function Venues() {
                     <td>{[v.city, v.region].filter(Boolean).join(', ') || '—'}<span className="sub">{v.countryCode}</span></td>
                     <td>{v.timezoneId}</td>
                     <td><Badge value={v.status} /></td>
-                    <td>{fmtDate(v.createdAt)}</td>
+                    {(hasPermission('VENUE_MANAGE') || !mocksEnabled()) && <td><div className="row-actions">
+                      {!mocksEnabled() && <button type="button" className="btn btn-sm" aria-label={`Photo for ${v.name}`} onClick={() => setPhotoVenue(v)}>Photo</button>}
+                      {hasPermission('VENUE_MANAGE') && <button type="button" className="btn btn-sm" onClick={() => setEditingVenue(v)}>Edit venue</button>}
+                    </div></td>}
                   </tr>
                 ))}
               </tbody>
@@ -54,17 +61,109 @@ export function Venues() {
         )}
         <Pagination {...pager} />
       </section>
+      {hasPermission('VENUE_MANAGE') && <VenuePackages venues={venues.data ?? []} />}
       {hasPermission('VENUE_MANAGE') && params.get('new') === '1' && <VenueForm onClose={() => setParams({}, { replace: true })} />}
+      {hasPermission('VENUE_MANAGE') && editingVenue && <VenueForm key={editingVenue.venueId} venue={editingVenue} onClose={() => setEditingVenue(null)} />}
+      {photoVenue && <VenueImageDialog key={photoVenue.venueId} communityId={community.communityId} venue={photoVenue}
+        manage={hasPermission('VENUE_MANAGE')} close={() => setPhotoVenue(null)} />}
     </>
   );
 }
 
-/** Also opened from the event form, which passes onCreated to select the new venue. */
-export function VenueForm({ onClose, onCreated }: { onClose: () => void; onCreated?: (venue: Venue) => void }) {
+function VenuePackages({ venues }: { venues: Venue[] }) {
   const community = useCommunity();
   const qc = useQueryClient();
   const toast = useToast();
-  const [form, setForm] = useState({ name: '', city: '', region: '', countryCode: 'IN', timezoneId: browserZone });
+  const confirm = useConfirm();
+  const packages = useQuery({ queryKey: ['venue-packages', community.communityId], queryFn: () => getVenuePackages(community.communityId) });
+  const [open, setOpen] = useState(false);
+  const [editing, setEditing] = useState<VenuePackage | null>(null);
+  const emptyForm = { venueId: '', name: '', description: '', price: '', currency: 'MYR', minGuests: '1', maxGuests: '20' };
+  const [form, setForm] = useState(emptyForm);
+  const [error, setError] = useState<string | null>(null);
+  const createRequest = useRef({ fingerprint: '', key: crypto.randomUUID() });
+  const statusRequest = useRef({ fingerprint: '', key: '' });
+  const showForm = (value: VenuePackage | null) => {
+    setEditing(value);
+    setError(null);
+    setForm(value ? { venueId: value.venueId, name: value.name, description: value.description ?? '', price: (value.priceMinor / 100).toFixed(2), currency: value.currency, minGuests: String(value.minGuests), maxGuests: String(value.maxGuests) } : emptyForm);
+    createRequest.current = { fingerprint: '', key: crypto.randomUUID() };
+    setOpen(true);
+  };
+  const refresh = () => qc.invalidateQueries({ queryKey: ['venue-packages', community.communityId] });
+  const create = useMutation({
+    mutationFn: () => {
+      const input = { venueId: form.venueId, name: form.name.trim(), description: form.description.trim() || null, priceMinor: Math.round(Number(form.price) * 100), currency: form.currency.trim().toUpperCase(), minGuests: Number(form.minGuests), maxGuests: Number(form.maxGuests) };
+      if (!/^[A-Z]{3}$/.test(input.currency) || !Number.isInteger(input.priceMinor) || input.priceMinor < 0 || input.priceMinor > 2147483647 ||
+          !Number.isInteger(input.minGuests) || !Number.isInteger(input.maxGuests) || input.minGuests < 1 || input.maxGuests > 32767 || input.maxGuests < input.minGuests) {
+        throw new Error('Enter a valid price, three-letter currency, and guest range.');
+      }
+      const fingerprint = JSON.stringify(input);
+      if (createRequest.current.fingerprint !== fingerprint) createRequest.current = { fingerprint, key: crypto.randomUUID() };
+      return editing
+        ? updateVenuePackage(community.communityId, editing, input, createRequest.current.key)
+        : createVenuePackage(community.communityId, input, createRequest.current.key);
+    },
+    onSuccess: async () => { toast('success', editing ? 'Venue package updated' : 'Venue package added'); await refresh(); setOpen(false); },
+    onError: (e) => setError(errorMessage(e)),
+  });
+  const changeStatus = useMutation({
+    mutationFn: ({ value, status }: { value: VenuePackage; status: VenuePackage['status'] }) => {
+      const fingerprint = JSON.stringify([community.communityId, value.venuePackageId, value.etag, status]);
+      if (statusRequest.current.fingerprint !== fingerprint) statusRequest.current = { fingerprint, key: crypto.randomUUID() };
+      return updateVenuePackage(community.communityId, value, { ...value, status }, statusRequest.current.key);
+    },
+    onSuccess: async (_, { status }) => {
+      toast('success', status === 'ACTIVE' ? 'Venue package reactivated' : 'Venue package retired');
+      await refresh();
+    },
+    onError: (e) => toast('error', errorMessage(e)),
+  });
+  const requestStatusChange = async (value: VenuePackage) => {
+    const retire = value.status === 'ACTIVE';
+    const accepted = await confirm({
+      title: `${retire ? 'Retire' : 'Reactivate'} ${value.name}?`,
+      message: retire ? 'This package will no longer be selectable for new events. Review upcoming events that already use it.' : 'This package will be selectable again for events at this venue.',
+      confirmLabel: retire ? 'Retire package' : 'Reactivate package',
+      danger: retire,
+    });
+    if (accepted) changeStatus.mutate({ value, status: retire ? 'RETIRED' : 'ACTIVE' });
+  };
+  const venueName = (id: string) => venues.find((v) => v.venueId === id)?.name ?? id;
+  return <>
+    <section className="card">
+      <PageHeader title="Venue packages" actions={<button className="btn btn-primary" onClick={() => showForm(null)}><Icon name="plus" /> Add package</button>} />
+      <QueryState isLoading={packages.isLoading} error={packages.error} empty={packages.isSuccess && (packages.data?.length ?? 0) === 0} emptyText="No venue packages yet." emptyIcon="venue" onRetry={() => void packages.refetch()} />
+      {!!packages.data?.length && <div className="table-wrap"><table><thead><tr><th>Package</th><th>Venue</th><th>Commercial terms</th><th>Status</th><th><span className="sr-only">Actions</span></th></tr></thead><tbody>
+        {packages.data.map((p) => <tr key={p.venuePackageId}><td><strong>{p.name}</strong><span className="sub">{p.venuePackageId}</span></td><td>{venueName(p.venueId)}</td><td>{p.currency} {(p.priceMinor / 100).toFixed(2)}<span className="sub">{p.minGuests}–{p.maxGuests} guests</span></td><td><Badge value={p.status} /></td><td><div className="row-actions">
+          {p.status === 'ACTIVE' && <button className="btn btn-sm" disabled={changeStatus.isPending} onClick={() => showForm(p)}>Edit</button>}
+          <button className="btn btn-sm" disabled={changeStatus.isPending || !venues.some((venue) => venue.venueId === p.venueId && venue.status === 'ACTIVE')} onClick={() => void requestStatusChange(p)}>{p.status === 'ACTIVE' ? 'Retire' : 'Reactivate'}</button>
+        </div></td></tr>)}
+      </tbody></table></div>}
+    </section>
+    {open && <Modal title={editing ? 'Edit venue package' : 'Add venue package'} onClose={() => setOpen(false)} wide><form className="form" onSubmit={(e) => { e.preventDefault(); setError(null); if (!form.venueId || !form.name.trim()) { setError('Venue and package name are required.'); return; } create.mutate(); }}>
+      <label className="full">Venue<select disabled={!!editing} value={form.venueId} onChange={(e) => setForm((x) => ({ ...x, venueId: e.target.value }))}><option value="">Select a venue</option>{venues.filter((v) => v.status === 'ACTIVE' || v.venueId === editing?.venueId).map((v) => <option key={v.venueId} value={v.venueId}>{v.name}</option>)}</select></label>
+      <label className="full">Package name<input maxLength={120} value={form.name} onChange={(e) => setForm((x) => ({ ...x, name: e.target.value }))} /></label>
+      <label className="full">Description<textarea maxLength={500} value={form.description} onChange={(e) => setForm((x) => ({ ...x, description: e.target.value }))} /></label>
+      <label>Price<input type="number" min="0" step="0.01" value={form.price} onChange={(e) => setForm((x) => ({ ...x, price: e.target.value }))} /></label>
+      <label>Currency<input maxLength={3} value={form.currency} onChange={(e) => setForm((x) => ({ ...x, currency: e.target.value }))} /></label>
+      <label>Minimum guests<input type="number" min="1" value={form.minGuests} onChange={(e) => setForm((x) => ({ ...x, minGuests: e.target.value }))} /></label>
+      <label>Maximum guests<input type="number" min="1" value={form.maxGuests} onChange={(e) => setForm((x) => ({ ...x, maxGuests: e.target.value }))} /></label>
+      {error && <p className="form-error full">{error}</p>}
+      <div className="dialog-actions full"><button type="button" className="btn" onClick={() => setOpen(false)}>Close</button><button type="submit" className="btn btn-primary" disabled={create.isPending}>{create.isPending ? 'Saving…' : editing ? 'Save package' : 'Add package'}</button></div>
+    </form></Modal>}
+  </>;
+}
+
+/** Also opened from the event form, which passes onCreated to select the new venue. */
+export function VenueForm({ onClose, onCreated, venue }: { onClose: () => void; onCreated?: (venue: Venue) => void; venue?: Venue }) {
+  const community = useCommunity();
+  const qc = useQueryClient();
+  const toast = useToast();
+  const [form, setForm] = useState({
+    name: venue?.name ?? '', city: venue?.city ?? '', region: venue?.region ?? '',
+    countryCode: venue?.countryCode ?? 'IN', timezoneId: venue?.timezoneId ?? browserZone, status: venue?.status ?? 'ACTIVE',
+  });
   const [error, setError] = useState<string | null>(null);
   const createRequest = useRef({ fingerprint: '', key: crypto.randomUUID() });
   const set = (k: keyof typeof form, v: string) => setForm((f) => ({ ...f, [k]: v }));
@@ -74,28 +173,30 @@ export function VenueForm({ onClose, onCreated }: { onClose: () => void; onCreat
       name: form.name.trim(), countryCode: form.countryCode.trim().toUpperCase(), timezoneId: form.timezoneId,
       city: form.city.trim() || null, region: form.region.trim() || null,
       };
-      const fingerprint = JSON.stringify(input);
+      const fingerprint = JSON.stringify({ input, status: form.status });
       if (createRequest.current.fingerprint !== fingerprint) createRequest.current = { fingerprint, key: crypto.randomUUID() };
-      return createVenue(community.communityId, input, createRequest.current.key);
+      return venue ? updateVenue(community.communityId, venue, { ...input, status: form.status }, createRequest.current.key)
+        : createVenue(community.communityId, input, createRequest.current.key);
     },
     onSuccess: async (v) => {
-      toast('success', `${v.name} added`);
+      toast('success', `${v.name} ${venue ? 'updated' : 'added'}`);
       await qc.invalidateQueries({ queryKey: ['venues', community.communityId] });
+      if (venue) await qc.invalidateQueries({ queryKey: ['events', community.communityId] });
     },
     onError: (e) => setError(errorMessage(e)),
   });
   const submit = (e: FormEvent) => {
     e.preventDefault();
     setError(null);
-    if (!form.name.trim()) { setError('Place name is required.'); return; }
+    if (!form.name.trim()) { setError('Venue name is required.'); return; }
     if (!/^[a-z]{2}$/i.test(form.countryCode.trim())) { setError('Country must be a 2-letter code, e.g. IN or GB.'); return; }
     save.mutate(undefined, { onSuccess: (venue) => { onCreated?.(venue); onClose(); } });
   };
 
   return (
-    <Modal title="Add a place" subtitle="Events use the time zone you choose here." onClose={onClose} wide>
+    <Modal title={venue ? 'Edit venue' : 'Add a venue'} subtitle={venue ? 'The time zone cannot change while an upcoming or live event uses this venue.' : 'Events use the time zone you choose here.'} onClose={onClose} wide>
       <form className="form" onSubmit={submit} noValidate>
-        <label className="full">Place name
+        <label className="full">Venue name
           <input value={form.name} onChange={(e) => set('name', e.target.value)} maxLength={200} autoFocus placeholder="e.g. Pune Convention Centre" />
         </label>
         <label>City<input value={form.city} onChange={(e) => set('city', e.target.value)} maxLength={120} /></label>
@@ -105,13 +206,18 @@ export function VenueForm({ onClose, onCreated }: { onClose: () => void; onCreat
         </label>
         <label>Time zone
           <select value={form.timezoneId} onChange={(e) => set('timezoneId', e.target.value)}>
-            {zones.map((z) => <option key={z}>{z}</option>)}
+            {[...new Set([form.timezoneId, ...zones])].map((z) => <option key={z}>{z}</option>)}
           </select>
         </label>
+        {venue && <label>Status
+          <select value={form.status} onChange={(e) => set('status', e.target.value)}>
+            <option value="ACTIVE">Active</option><option value="RETIRED">Retired</option>
+          </select>
+        </label>}
         {error && <p className="form-error full" role="alert">{error}</p>}
         <div className="dialog-actions full">
           <button type="button" className="btn" onClick={onClose}>Close</button>
-          <button type="submit" className="btn btn-primary" disabled={save.isPending}>{save.isPending ? 'Saving…' : 'Add place'}</button>
+          <button type="submit" className="btn btn-primary" disabled={save.isPending}>{save.isPending ? 'Saving…' : venue ? 'Save changes' : 'Add venue'}</button>
         </div>
       </form>
     </Modal>

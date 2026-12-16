@@ -38,17 +38,19 @@ describe('Members', () => {
 
     const dialog = screen.getByRole('dialog');
     expect(dialog).toHaveTextContent('Suspend Aisha Khan?');
+    expect(within(dialog).getByRole('button', { name: 'Suspend' })).toBeDisabled();
+    await userEvent.type(within(dialog).getByLabelText(/Reason/), 'Reviewed member case.');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Suspend' }));
 
     expect(await screen.findByText('Aisha Khan suspended')).toBeInTheDocument();
     expect(await within(row).findByRole('button', { name: 'Reinstate' })).toBeInTheDocument();
   });
 
-  it('reuses the company member query when filtering locally', async () => {
+  it('keeps different searches in separate company-scoped page caches', async () => {
     const { qc } = renderMembers();
     await screen.findByText('Aisha Khan');
     await userEvent.type(screen.getByLabelText('Search members'), 'ben');
-    expect(qc.getQueryCache().findAll({ queryKey: ['members'] }).map((query) => query.queryKey))
-      .toEqual([['members', 'olga']]);
+    expect(qc.getQueryCache().findAll({ queryKey: ['members', 'olga', 'page'] }).map((query) => query.queryKey))
+      .toEqual(expect.arrayContaining([['members', 'olga', 'page', '', ''], ['members', 'olga', 'page', '', 'ben']]));
   });
 });

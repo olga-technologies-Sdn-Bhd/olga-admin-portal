@@ -30,51 +30,69 @@ export const useToast = () => useContext(ToastContext);
 // ---------- Confirm dialog ----------
 
 interface ConfirmOptions { title: string; message: string; confirmLabel?: string; danger?: boolean; details?: ReactNode }
-type Pending = ConfirmOptions & { resolve: (ok: boolean) => void };
+type Pending = ConfirmOptions & { withReason?: boolean; resolve: (ok: boolean, reason: string) => void };
 const ConfirmContext = createContext<(o: ConfirmOptions) => Promise<boolean>>(async () => false);
+const ReasonConfirmContext = createContext<(o: ConfirmOptions) => Promise<string | null>>(async () => null);
 
 export function ConfirmProvider({ children }: { children: ReactNode }) {
   const [pending, setPending] = useState<Pending | null>(null);
+  const [reason, setReason] = useState('');
   const pendingRef = useRef<Pending | null>(null);
   const confirm = useCallback((options: ConfirmOptions) => {
     if (pendingRef.current) return Promise.resolve(false);
     return new Promise<boolean>((resolve) => {
-      const next = { ...options, resolve };
+      const next = { ...options, resolve: (ok: boolean) => resolve(ok) };
+      pendingRef.current = next;
+      setPending(next);
+    });
+  }, []);
+  const confirmReason = useCallback((options: ConfirmOptions) => {
+    if (pendingRef.current) return Promise.resolve(null);
+    setReason('');
+    return new Promise<string | null>((resolve) => {
+      const next = { ...options, withReason: true, resolve: (ok: boolean, value: string) => resolve(ok ? value : null) };
       pendingRef.current = next;
       setPending(next);
     });
   }, []);
 
   useEffect(() => () => {
-    pendingRef.current?.resolve(false);
+    pendingRef.current?.resolve(false, '');
     pendingRef.current = null;
   }, []);
 
   const close = (ok: boolean) => {
-    pendingRef.current?.resolve(ok);
+    pendingRef.current?.resolve(ok, reason.trim());
     pendingRef.current = null;
     setPending(null);
   };
 
   return (
     <ConfirmContext.Provider value={confirm}>
+      <ReasonConfirmContext.Provider value={confirmReason}>
       {children}
       {pending && (
         <Modal title={pending.title} subtitle={pending.message} onClose={() => close(false)}>
           {pending.details}
+          {pending.withReason && <div className="form compact-form"><label>Reason
+            <span className="hint">Add a short operational reason. Avoid including sensitive personal information.</span>
+            <textarea value={reason} maxLength={500} required onChange={(event) => setReason(event.target.value)} />
+          </label></div>}
           <div className="dialog-actions">
-            <button className="btn" onClick={() => close(false)} autoFocus>Cancel</button>
-            <button className={`btn ${pending.danger ? 'btn-danger-solid' : 'btn-primary'}`} onClick={() => close(true)}>
+            <button type="button" className="btn" onClick={() => close(false)} autoFocus>Cancel</button>
+            <button type="button" className={`btn ${pending.danger ? 'btn-danger-solid' : 'btn-primary'}`} disabled={pending.withReason && !reason.trim()} onClick={() => close(true)}>
               {pending.confirmLabel ?? 'Confirm'}
             </button>
           </div>
         </Modal>
       )}
+      </ReasonConfirmContext.Provider>
     </ConfirmContext.Provider>
   );
 }
 
 export const useConfirm = () => useContext(ConfirmContext);
+export const useReasonConfirm = () => useContext(ReasonConfirmContext);
 
 // ---------- Error boundary ----------
 

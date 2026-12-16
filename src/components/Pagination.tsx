@@ -23,3 +23,8 @@ export function Pagination({ page, pageCount, total, pageSize, setPage }: Omit<R
     </nav>
   );
 }
+export function LoadMoreRecords({ pending, load }: { pending: boolean; load: () => void }) {
+  return <div className="pagination">
+    <button type="button" className="btn" disabled={pending} onClick={load}>{pending ? 'Loading…' : 'Load more records'}</button>
+  </div>;
+}

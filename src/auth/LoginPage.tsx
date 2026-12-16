@@ -48,7 +48,7 @@ export function LoginPage(props: Props) {
         <div className="brand"><span className="logo" aria-hidden /> Ol-ga Admin</div>
         <div>
           <h2>Manage your Ol-ga workspace</h2>
-          <p>Run events, manage people and places, and review reports and privacy requests.</p>
+          <p>Run events, manage people and venues, and review safety cases and personal data requests.</p>
         </div>
       </aside>
       <div className="login-side">

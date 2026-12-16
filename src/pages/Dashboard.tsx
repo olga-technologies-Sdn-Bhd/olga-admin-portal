@@ -30,8 +30,8 @@ export function Dashboard() {
         <section className="card dashboard-queue">
           <div className="card-head"><h2>Needs attention</h2></div>
           <div className="quick-actions">
-            {hasPermission('MODERATION_READ') && <Link to={base('moderation')} className="quick-action"><Icon name="flag" /><strong>Open reports</strong><span className="queue-count">{stats.data.openReports}</span></Link>}
-            {hasPermission('PRIVACY_READ') && <Link to={base('privacy')} className="quick-action"><Icon name="lock" /><strong>Open privacy requests</strong><span className="queue-count">{stats.data.pendingPrivacyRequests}</span></Link>}
+            {hasPermission('MODERATION_READ') && <Link to={base('moderation')} className="quick-action"><Icon name="flag" /><strong>Open safety cases</strong><span className="queue-count">{stats.data.openReports}</span></Link>}
+            {hasPermission('PRIVACY_READ') && <Link to={base('privacy')} className="quick-action"><Icon name="lock" /><strong>Open personal data requests</strong><span className="queue-count">{stats.data.pendingPrivacyRequests}</span></Link>}
           </div>
         </section>
       )}
@@ -51,16 +51,15 @@ export function Dashboard() {
         {upcoming.length > 0 && (
           <div className="table-wrap" role="region" aria-label="Upcoming and live events" tabIndex={0}>
             <table>
-              <thead><tr><th>Event</th><th>Starts</th><th>Attendees</th><th>Live now</th><th>Status</th></tr></thead>
+              <thead><tr><th>Event</th><th>Starts</th><th>Participation</th><th>Status</th></tr></thead>
               <tbody>
                 {upcoming.map((e) => {
                   const zone = eventTimeZone(e.venueId, venues.data);
                   return (
                   <tr key={e.eventId}>
-                    <td><Link className="record-link" to={base(`events/${encodeURIComponent(e.eventId)}`)}><strong>{e.name}</strong></Link><span className="sub">{e.venue ?? 'Place to be confirmed'}</span></td>
+                    <td><Link className="record-link" to={base(`events/${encodeURIComponent(e.eventId)}`)}><strong>{e.name}</strong></Link><span className="sub">{e.venue ?? 'Venue to be confirmed'}</span></td>
                     <td>{fmtDate(e.startsAt, zone)}<span className="sub">{zone}</span></td>
-                    <td>{e.attendeeCount}</td>
-                    <td>{e.liveCount > 0 ? <><span className="live-dot" />{e.liveCount}</> : '—'}</td>
+                    <td>{e.attendeeCount} registered{e.liveCount > 0 && <span className="sub"><span className="live-dot" />{e.liveCount} live now</span>}</td>
                     <td><Badge value={e.status} /></td>
                   </tr>
                   );
