@@ -59,7 +59,7 @@ const reports: ModerationReport[] = [
 ];
 
 const privacyRequests: PrivacyRequest[] = [
-  { privacyRequestId: 'prv_001', memberId: members[3].memberId, requestType: 'EXPORT', status: 'OPEN', etag: '"1"', createdAt: iso(-2), dueAt: iso(28), verifiedAt: null, completedAt: null },
+  { privacyRequestId: 'prv_001', memberId: members[3].memberId, memberDisplayName: members[3].displayName, requestType: 'EXPORT', status: 'OPEN', etag: '"1"', createdAt: iso(-2), dueAt: iso(28), verifiedAt: null, completedAt: null },
 ];
 
 const data = { members, events, venues, reports, privacyRequests };

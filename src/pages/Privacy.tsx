@@ -72,14 +72,20 @@ export function Privacy() {
         {rows.length > 0 && (
           <div className="table-wrap" role="region" aria-label="Personal data requests" tabIndex={0}>
             <table>
-              <thead><tr><th>Request</th><th>Received</th><th>Due</th><th>Status</th><th><span className="sr-only">Actions</span></th></tr></thead>
+              <thead><tr><th>Member and request</th><th>Received</th><th>Due</th><th>Status</th><th><span className="sr-only">Actions</span></th></tr></thead>
               <tbody>
                 {rows.map((p) => {
                   const overdue = !closed(p) && p.dueAt !== null && Date.parse(p.dueAt) < now;
                   const pending = update.isPending && update.variables?.p.privacyRequestId === p.privacyRequestId;
                   return (
                     <tr key={p.privacyRequestId}>
-                      <td><Link className="record-link" to={communityUrl(community.communityId, `privacy/${encodeURIComponent(p.privacyRequestId)}`)}><strong>{personalDataRequestLabel(p.requestType)}</strong></Link><span className="sub">Member {p.memberId}</span></td>
+                      <td>
+                        <Link className="record-link" to={communityUrl(community.communityId, `privacy/${encodeURIComponent(p.privacyRequestId)}`)}>
+                          <strong>{p.memberDisplayName || 'Member name unavailable'}</strong>
+                          <span className="sub">{personalDataRequestLabel(p.requestType)}</span>
+                        </Link>
+                        <span className="sub">Member ID {p.memberId}</span>
+                      </td>
                       <td>{fmtDate(p.createdAt)}</td>
                       <td className={overdue ? 'error' : undefined}>{fmtDate(p.dueAt)}{overdue && <span className="sub">Overdue</span>}</td>
                       <td><Badge value={p.status} />
