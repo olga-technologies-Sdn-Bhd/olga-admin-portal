@@ -102,6 +102,7 @@ function EventRecord({ id }: { id: string }) {
   const editable = displayedStatus !== 'CANCELLED' && displayedStatus !== 'COMPLETED';
   const canCheckIn = hasPermission('EVENT_MANAGE') && editable && (event.status === 'PUBLISHED' || event.status === 'ACTIVE');
   const zone = eventTimeZone(event.venueId, venues.data);
+  const venue = venues.data?.find((value) => value.venueId === event.venueId);
   const changeCheckInPolicy = async () => {
     const required = !event.checkInRequired;
     const accepted = await confirm({
@@ -125,6 +126,7 @@ function EventRecord({ id }: { id: string }) {
     <section className="card pad detail-page">
       <div className="detail-grid">
         <div><span>Status</span><Badge value={displayedStatus ?? event.status} /></div><div><span>Venue</span><strong>{event.venue ?? 'To be confirmed'}</strong></div>
+        {venue && <div><span>Venue location</span><strong>{[venue.details?.address, venue.details?.locality, venue.city, venue.region, venue.countryCode].filter(Boolean).join(', ')}</strong></div>}
         <div><span>Starts</span><strong>{fmtDate(event.startsAt, zone)}</strong></div><div><span>Ends</span><strong>{fmtDate(event.endsAt, zone)}</strong></div>
         <div><span>Time zone</span><strong>{zone}</strong></div><div><span>Event ID</span><code>{event.eventId}</code></div>
         <div><span>Hosted by</span><strong>{event.origin === 'MEMBER' ? event.hostMemberId ?? 'Member' : 'Admin'}</strong></div><div><span>Capacity</span><strong>{event.capacity ?? 'Not limited'}</strong></div>

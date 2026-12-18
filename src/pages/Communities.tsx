@@ -5,6 +5,7 @@ import { useAdminContext } from '../admin/adminContextState';
 import { ApiError, request } from '../api/client';
 import type { AdminCommunity } from '../api/types';
 import { Modal, PageHeader, errorMessage } from '../components/ui';
+import { useToast } from '../components/feedback';
 
 type CommunityInput = Pick<AdminCommunity, 'communityId' | 'name' | 'defaultLocale'>;
 
@@ -83,6 +84,7 @@ export function Communities() {
 
 function CompanyEdit({ company, close }: { company: AdminCommunity; close: () => void }) {
   const queryClient = useQueryClient();
+  const toast = useToast();
   const [name, setName] = useState(company.name);
   const [locale, setLocale] = useState(company.defaultLocale);
   const attempt = useRef<{ fingerprint: string; key: string } | null>(null);
@@ -97,13 +99,14 @@ function CompanyEdit({ company, close }: { company: AdminCommunity; close: () =>
     },
     onSuccess: async () => {
       await Promise.all(['admin-context', 'admin-provisioning-communities'].map((key) => queryClient.invalidateQueries({ queryKey: [key] })));
+      toast('success', 'Company details updated.');
       close();
     },
   });
-  return <Modal title="Edit company" subtitle={company.communityId} onClose={() => { if (!save.isPending) close(); }}>
+  return <Modal title="Edit company" subtitle={company.communityId} onClose={close} closeDisabled={save.isPending}>
     <form className="form compact-form" onSubmit={(event) => { event.preventDefault(); if (!save.isPending && name.trim()) save.mutate(); }}>
-      <label>Display name<input required maxLength={200} value={name} onChange={(event) => setName(event.target.value)} /></label>
-      <label>Default locale<input required maxLength={16} pattern="[A-Za-z]{2,8}(?:-[A-Za-z0-9]{1,8})*" value={locale} onChange={(event) => setLocale(event.target.value)} /></label>
+      <label>Display name<input required maxLength={200} value={name} disabled={save.isPending} onChange={(event) => setName(event.target.value)} /></label>
+      <label>Default locale<input required maxLength={16} pattern="[A-Za-z]{2,8}(?:-[A-Za-z0-9]{1,8})*" value={locale} disabled={save.isPending} onChange={(event) => setLocale(event.target.value)} /></label>
       {save.error && <p className="form-error" role="alert">{errorMessage(save.error)}</p>}
       <div className="dialog-actions">
         <button type="button" className="btn" disabled={save.isPending} onClick={close}>Cancel</button>

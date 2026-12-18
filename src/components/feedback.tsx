@@ -29,7 +29,7 @@ export const useToast = () => useContext(ToastContext);
 
 // ---------- Confirm dialog ----------
 
-interface ConfirmOptions { title: string; message: string; confirmLabel?: string; danger?: boolean; details?: ReactNode }
+interface ConfirmOptions { title: string; message: string; confirmLabel?: string; cancelLabel?: string; danger?: boolean; details?: ReactNode }
 type Pending = ConfirmOptions & { withReason?: boolean; resolve: (ok: boolean, reason: string) => void };
 const ConfirmContext = createContext<(o: ConfirmOptions) => Promise<boolean>>(async () => false);
 const ReasonConfirmContext = createContext<(o: ConfirmOptions) => Promise<string | null>>(async () => null);
@@ -73,7 +73,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
       {children}
       {pending && (
         <Modal title={pending.title} subtitle={pending.message} onClose={() => close(false)} actions={<>
-          <button type="button" className="btn" onClick={() => close(false)} autoFocus>Cancel</button>
+          <button type="button" className="btn" onClick={() => close(false)} autoFocus>{pending.cancelLabel ?? 'Cancel'}</button>
           <button type="button" className={`btn ${pending.danger ? 'btn-danger-solid' : 'btn-primary'}`} disabled={pending.withReason && !reason.trim()} onClick={() => close(true)}>
             {pending.confirmLabel ?? 'Confirm'}
           </button>

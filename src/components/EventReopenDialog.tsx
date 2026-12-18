@@ -42,12 +42,12 @@ export function EventReopenDialog({ communityId, event, zone, close }: { communi
     setValidation('');
     if (reason.trim()) reopen.mutate({ startsAt: startsAt.toISOString(), endsAt: endsAt.toISOString(), reason: reason.trim() });
   }
-  return <Modal title="Reopen event as a draft" onClose={() => { if (!reopen.isPending) close(); }}
+  return <Modal title="Reopen event as a draft" onClose={close} closeDisabled={reopen.isPending}
     subtitle={`Only events without registration or live-session history can be reopened. New times use ${zone}.`}>
     <form className="form compact-form" onSubmit={submit}>
-      <label>New start<input type="datetime-local" value={start} required onChange={(e) => setStart(e.target.value)} /></label>
-      <label>New end<input type="datetime-local" value={end} required onChange={(e) => setEnd(e.target.value)} /></label>
-      <label>Reason for reopening<textarea value={reason} required maxLength={500} onChange={(e) => setReason(e.target.value)} /></label>
+      <label>New start<input type="datetime-local" value={start} required disabled={reopen.isPending} onChange={(e) => setStart(e.target.value)} /></label>
+      <label>New end<input type="datetime-local" value={end} required disabled={reopen.isPending} onChange={(e) => setEnd(e.target.value)} /></label>
+      <label>Reason for reopening<textarea value={reason} required maxLength={500} disabled={reopen.isPending} onChange={(e) => setReason(e.target.value)} /></label>
       {(validation || reopen.error) && <p className="form-error" role="alert">{validation || errorMessage(reopen.error)}</p>}
       <div className="dialog-actions">
         <button type="button" className="btn" disabled={reopen.isPending} onClick={close}>Keep closed</button>

@@ -60,7 +60,7 @@ function CheckInCode({ communityId, eventId, zone, close }: { communityId: strin
     queryFn: () => getEventCheckInQr(communityId, eventId),
     gcTime: 0,
   });
-  return <Modal title="Check-in code" subtitle="Share only at the venue during check-in." onClose={close}>
+  return <Modal title="Check-in code" subtitle="Share only at the venue during check-in." onClose={close} actions={<button type="button" className="btn btn-primary" onClick={close}>Done</button>}>
     <QueryState isLoading={qr.isLoading} error={qr.error} onRetry={() => void qr.refetch()} />
     {qr.data && <div className="form compact-form">
       <p className="form-note">{fmtDate(qr.data.opensAt, zone)} to {fmtDate(qr.data.closesAt, zone)} ({zone})</p>
