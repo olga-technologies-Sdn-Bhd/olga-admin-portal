@@ -299,7 +299,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--primary); outlin
 .form-panel { width: 100%; max-width: 34rem; padding: clamp(16px, 2.5vw, 24px); }
 .form-panel-wide { max-width: 54rem; }
 .compact-form { grid-template-columns: minmax(0, 1fr); }
-fieldset.compact-form { min-inline-size: 0; margin: 0; padding: 0; border: 0; }
+fieldset.form { min-inline-size: 0; margin: 0; padding: 0; border: 0; }
 .compact-form .actions { justify-content: flex-end; }
 .compact-form > p { margin: 0; overflow-wrap: anywhere; }
 .form-field-group { display: grid; gap: 6px; min-width: 0; }

@@ -111,6 +111,18 @@ export interface Attendee {
   isLive: boolean;
 }
 
+export interface VenueDetails {
+  venueType: string | null;
+  cuisines: string[];
+  description: string | null;
+  venueGroup: string | null;
+  locality: string | null;
+  address: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  contactPhone: string | null;
+}
+
 export interface Venue extends Versioned {
   venueId: string;
   name: string;
@@ -120,6 +132,7 @@ export interface Venue extends Versioned {
   timezoneId: string;
   status: string;
   createdAt: string;
+  details?: VenueDetails;
 }
 
 export interface VenueInput {
@@ -128,6 +141,7 @@ export interface VenueInput {
   timezoneId: string;
   city: string | null;
   region: string | null;
+  details?: VenueDetails;
 }
 
 export interface VenuePackage extends Versioned {

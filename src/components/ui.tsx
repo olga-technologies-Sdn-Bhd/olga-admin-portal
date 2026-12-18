@@ -15,9 +15,9 @@ export function PageHeader({ title, subtitle, actions }: { title: string; subtit
 }
 
 const tone: Record<string, string> = {
-  ACTIVE: 'ok', PUBLISHED: 'ok', ACTIONED: 'ok', COMPLETED: 'neutral', CLOSED: 'neutral', REGISTERED: 'primary', CHECKED_IN: 'ok',
-  DRAFT: 'neutral', PENDING_REVIEW: 'warn', OPEN: 'warn', TRIAGED: 'info', VERIFIED: 'info', PROCESSING: 'info',
-  HIDDEN: 'bad', CANCELLED: 'bad', REJECTED: 'bad', RETIRED: 'neutral', HIGH: 'bad', URGENT: 'bad', NORMAL: 'neutral', LOW: 'neutral',
+  ACTIVE: 'ok', PUBLISHED: 'ok', ACTIONED: 'ok', APPROVED: 'ok', COMPLETED: 'neutral', CLOSED: 'neutral', REGISTERED: 'primary', CHECKED_IN: 'ok',
+  DRAFT: 'neutral', PENDING: 'warn', PENDING_REVIEW: 'warn', OPEN: 'warn', TRIAGED: 'info', VERIFIED: 'info', PROCESSING: 'info', FIRST_APPROVED: 'info',
+  HIDDEN: 'bad', CANCELLED: 'bad', REJECTED: 'bad', FAILED: 'bad', RETIRED: 'neutral', HIGH: 'bad', URGENT: 'bad', NORMAL: 'neutral', LOW: 'neutral',
 };
 
 export function Badge({ value }: { value: string }) {
@@ -158,6 +158,9 @@ const adminErrorCopy: Record<string, string> = {
   LIVE_SESSION_CHANGED: 'The attendee has a different live session now. Refresh before ending it.',
   VENUE_IN_USE: 'Move or close the upcoming and live events at this venue before retiring it.',
   VENUE_TIMEZONE_IN_USE: 'The time zone cannot change while an upcoming or live event uses this venue.',
+  VENUE_DETAILS_REQUIRED: 'Enter the venue type and full address.',
+  VENUE_DETAILS_INVALID: 'Review the venue details and field lengths.',
+  VENUE_COORDINATES_INVALID: 'Enter valid latitude and longitude together.',
   VENUE_IMAGE_SIZE_INVALID: 'Choose a file no larger than 5 MB.',
   VENUE_IMAGE_TYPE_INVALID: 'Choose a JPEG, PNG, or WebP image.',
 };
@@ -193,7 +196,7 @@ export function useNow() {
 }
 
 /** Native <dialog> modal with a title bar. Rendered only while open. */
-export function Modal({ title, subtitle, onClose, wide, actions, children }: { title: string; subtitle?: string; onClose: () => void; wide?: boolean; actions?: ReactNode; children?: ReactNode }) {
+export function Modal({ title, subtitle, onClose, closeDisabled = false, wide, actions, children }: { title: string; subtitle?: string; onClose: () => void; closeDisabled?: boolean; wide?: boolean; actions?: ReactNode; children?: ReactNode }) {
   const titleId = useId();
   const descriptionId = useId();
   const ref = useRef<HTMLDialogElement>(null);
@@ -203,11 +206,11 @@ export function Modal({ title, subtitle, onClose, wide, actions, children }: { t
     return () => { if (dialog?.open) dialog.close?.(); };
   }, []);
   return (
-    <dialog ref={ref} className={`dialog${wide ? ' wide' : ''}`} onCancel={(e) => { e.preventDefault(); onClose(); }}
+    <dialog ref={ref} className={`dialog${wide ? ' wide' : ''}`} onCancel={(e) => { e.preventDefault(); if (!closeDisabled) onClose(); }}
       aria-labelledby={titleId} aria-describedby={subtitle ? descriptionId : undefined}>
       <div className="dialog-head">
         <h2 id={titleId}>{title}</h2>
-        <button type="button" className="icon-btn" onClick={onClose} aria-label="Close"><Icon name="x" /></button>
+        <button type="button" className="icon-btn" onClick={onClose} disabled={closeDisabled} aria-label="Close"><Icon name="x" /></button>
       </div>
       {(subtitle || children) && <div className="dialog-body">
         {subtitle && <p id={descriptionId} className="dialog-description">{subtitle}</p>}

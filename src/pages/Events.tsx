@@ -259,17 +259,18 @@ function EventForm({ event: initialEvent, onClose, onSaved }: { event: AdminEven
   };
 
   return (
-    <Modal title={event ? 'Edit event' : 'New event'} onClose={onClose} wide actions={<>
+    <Modal title={event ? 'Edit event' : 'New event'} onClose={onClose} closeDisabled={save.isPending} wide actions={<>
       {error && <p className="form-error" role="alert">{error}</p>}
-      <button type="button" className="btn" onClick={onClose}>Close</button>
+      <button type="button" className="btn" disabled={save.isPending} onClick={onClose}>Cancel</button>
       {event ? (
         <button type="submit" form={formId} className="btn btn-primary" disabled={save.isPending || awaitingZone}>{save.isPending ? 'Saving…' : 'Save changes'}</button>
       ) : <>
-        <button type="submit" form={formId} className="btn" disabled={save.isPending || awaitingZone}>Save draft</button>
-        <button type="button" className="btn btn-primary" disabled={save.isPending || awaitingZone} onClick={(e) => void submit(e, true)}><Icon name="send" /> Review and publish</button>
+        <button type="submit" form={formId} className="btn" disabled={save.isPending || awaitingZone}>{save.isPending && !save.variables?.publish ? 'Saving draft…' : 'Save draft'}</button>
+        <button type="button" className="btn btn-primary" disabled={save.isPending || awaitingZone} onClick={(e) => void submit(e, true)}><Icon name="send" /> {save.isPending && save.variables?.publish ? 'Publishing…' : 'Review and publish'}</button>
       </>}
     </>}>
-      <form id={formId} className="form" onSubmit={(e) => void submit(e)} noValidate>
+      <form id={formId} onSubmit={(e) => void submit(e)} noValidate>
+        <fieldset className="form" disabled={save.isPending}>
         <label className="full">Event name
           <input value={form.name} onChange={(e) => set('name', e.target.value)} maxLength={250} required autoFocus placeholder="e.g. Pune Founders Mixer" />
         </label>
@@ -295,7 +296,7 @@ function EventForm({ event: initialEvent, onClose, onSaved }: { event: AdminEven
             {form.venueId && !venues.data?.some((v) => v.venueId === form.venueId && v.status === 'ACTIVE') &&
               <option value={form.venueId}>{event?.venue ?? form.venueId}</option>}
             {(venues.data ?? []).filter((v) => v.status === 'ACTIVE').map((v) => (
-              <option key={v.venueId} value={v.venueId}>{v.name}{v.city ? `, ${v.city}` : ''}</option>
+              <option key={v.venueId} value={v.venueId}>{[v.name, v.details?.locality, v.city].filter(Boolean).join(', ')}</option>
             ))}
           </select>
         </label>}
@@ -314,6 +315,7 @@ function EventForm({ event: initialEvent, onClose, onSaved }: { event: AdminEven
           <input type="checkbox" checked={form.liveModeEnabled} onChange={(e) => set('liveModeEnabled', e.target.checked)} />
           Let members Go Live and find matches at this event
         </label>
+        </fieldset>
       </form>
       {addingVenue && canReadVenues && hasPermission('VENUE_MANAGE') && <VenueForm onClose={() => setAddingVenue(false)} onCreated={(v) => { setAddedVenue(v); setForm((value) => ({ ...value, venueId: v.venueId, venuePackageId: '' })); }} />}
     </Modal>

@@ -32,7 +32,7 @@ export function EventCancellationDialog({ event, onClose }: { event: AdminEvent;
     if (!cancel.isPending && reason.trim()) cancel.mutate(reason.trim());
   }
 
-  return <Modal title={`Cancel ${event.name}?`} onClose={() => { if (!cancel.isPending) onClose(); }}
+  return <Modal title={`Cancel ${event.name}?`} onClose={onClose} closeDisabled={cancel.isPending}
     subtitle={event.attendeeCount > 0
       ? `Cancellation ends Go Live and queues in-app notices for ${event.attendeeCount} registered attendees.`
       : 'Cancellation is permanent and the event will remain in your history.'}>
