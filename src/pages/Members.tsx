@@ -89,7 +89,7 @@ export function Members() {
                   const pending = update.isPending && update.variables?.m.memberId === m.memberId;
                   return <tr key={m.memberId}>
                     <td><Link className="record-link" to={communityUrl(community.communityId, `members/${encodeURIComponent(m.memberId)}`)}><strong>{m.displayName || 'Unnamed member'}</strong></Link><span className="sub">{m.headline || m.memberId}</span>{m.headline && <span className="sub">{m.memberId}</span>}</td>
-                    <td>{m.roleCategory ?? '—'}</td>
+                    <td>{m.roleCategory ?? '—'}{m.organization && <span className="sub">{m.organization}</span>}{m.industry && <span className="sub">{m.industry}</span>}</td>
                     <td><span className="progress"><span style={{ width: `${m.completenessScore}%` }} /></span>{Math.round(m.completenessScore)}%</td>
                     <td><Badge value={m.profileStatus} /></td>
                     <td>

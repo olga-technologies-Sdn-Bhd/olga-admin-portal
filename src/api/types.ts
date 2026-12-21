@@ -44,6 +44,13 @@ export interface AdminMember extends Versioned {
   profileStatus: ProfileStatus;
   visibility: string;
   completenessScore: number;
+  organization?: string | null;
+  industry?: string | null;
+  city?: string | null;
+  offeringCount?: number | null;
+  matchingReady?: boolean | null;
+  emailVerified?: boolean | null;
+  phoneVerified?: boolean | null;
   createdAt: string;
   updatedAt: string;
 }
