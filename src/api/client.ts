@@ -11,7 +11,8 @@ export class ApiError extends Error {
 export const mocksEnabled = () => config().useMocks;
 
 // Olga.Core speaks snake_case JSON; the UI uses camelCase.
-const toCamel = (s: string) => s.replace(/_([a-z0-9])/g, (_, c: string) => c.toUpperCase());
+// .NET's SnakeCaseLower serializes ETag as e_tag; UI models use etag.
+const toCamel = (s: string) => s === 'e_tag' ? 'etag' : s.replace(/_([a-z0-9])/g, (_, c: string) => c.toUpperCase());
 const toSnake = (s: string) => s.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`);
 function convertKeys(value: unknown, fn: (k: string) => string): unknown {
   if (Array.isArray(value)) return value.map((v) => convertKeys(v, fn));
