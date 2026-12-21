@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { checkInAttendee, getAttendees, getAuditEvents, getEvent, getEventReport, getEventReportCsv, getMember, getModerationReport, getPrivacyRequest, getSciApproval, getVenues, setEventCheckInPolicy, setMemberStatus, setPrivacyRequestStatus, setReportStatus, updateReportWorkflow } from '../api/admin';
 import { ApiError, mocksEnabled } from '../api/client';
 import type { AdminEvent } from '../api/types';
@@ -30,6 +30,7 @@ export function EventDetails() {
 
 function EventRecord({ id }: { id: string }) {
   const community = useCommunity();
+  const [params] = useSearchParams();
   const { hasPermission } = useAdminContext();
   const queryClient = useQueryClient();
   const toast = useToast();
@@ -62,6 +63,7 @@ function EventRecord({ id }: { id: string }) {
   });
   const now = useEventStatusNow(event ? [event] : []);
   const displayedStatus = event && effectiveEventStatus(event, now);
+  const returnView = encodeURIComponent(params.get('view') ?? (displayedStatus === 'ACTIVE' ? 'LIVE' : displayedStatus === 'PUBLISHED' ? 'UPCOMING' : displayedStatus ?? 'UPCOMING'));
   const canReadHistory = hasPermission('AUDIT_READ');
   const history = useQuery({
     queryKey: ['audit-events', community.communityId, 'EVENT', id],
@@ -114,18 +116,20 @@ function EventRecord({ id }: { id: string }) {
   };
   return <>
     <PageHeader title={event.name} actions={<div className="row-actions">
-      {back(communityUrl(community.communityId, 'events'), 'Back to events')}
+      {back(`${communityUrl(community.communityId, 'events')}?view=${returnView}`, 'Back to events')}
       {hasPermission('EVENT_MANAGE') && editable && <>
-        <Link className="btn btn-primary" to={`${communityUrl(community.communityId, 'events')}?edit=${encodeURIComponent(event.eventId)}`}>Edit dates &amp; details</Link>
+        <Link className="btn btn-primary" to={`${communityUrl(community.communityId, 'events')}?view=${returnView}&edit=${encodeURIComponent(event.eventId)}`}>Edit dates &amp; details</Link>
         <button type="button" className="btn btn-danger" onClick={() => setCancelling(event)}>Cancel event</button>
       </>}
+      {hasPermission('EVENT_MANAGE') && !editable && <Link className="btn" to={`${communityUrl(community.communityId, 'events')}?view=${returnView}&duplicate=${encodeURIComponent(event.eventId)}`}>Duplicate as new event</Link>}
       {hasPermission('EVENT_MANAGE') && (event.status === 'COMPLETED' || event.status === 'CANCELLED') &&
         attendees.isSuccess && attendees.data.length === 0 &&
         <button type="button" className="btn btn-primary" onClick={() => setReopening(event)}>Reopen as draft</button>}
     </div>} />
     <section className="card pad detail-page">
+      {displayedStatus === 'CANCELLED' && <div className="form-note"><h2>Event cancelled</h2><p>{event.cancellationReason || 'No cancellation reason recorded.'} · {fmtDate(event.updatedAt, zone)}</p></div>}
       <div className="detail-grid">
-        <div><span>Status</span><Badge value={displayedStatus ?? event.status} /></div><div><span>Venue</span><strong>{event.venue ?? 'To be confirmed'}</strong></div>
+        <div><span>Status</span><Badge value={displayedStatus ?? event.status} toneOverride={displayedStatus === 'COMPLETED' ? 'ok' : undefined} /></div><div><span>Venue</span><strong>{event.venue ?? 'To be confirmed'}</strong></div>
         {venue && <div><span>Venue location</span><strong>{[venue.details?.address, venue.details?.locality, venue.city, venue.region, venue.countryCode].filter(Boolean).join(', ')}</strong></div>}
         <div><span>Starts</span><strong>{fmtDate(event.startsAt, zone)}</strong></div><div><span>Ends</span><strong>{fmtDate(event.endsAt, zone)}</strong></div>
         <div><span>Time zone</span><strong>{zone}</strong></div><div><span>Event ID</span><code>{event.eventId}</code></div>
@@ -134,7 +138,6 @@ function EventRecord({ id }: { id: string }) {
         {event.theme && <div><span>Theme</span><strong>{event.theme}</strong></div>}{event.customVenueText && <div><span>Venue notes</span><strong>{event.customVenueText}</strong></div>}
       </div>
       {event.description && <p>{event.description}</p>}
-      {event.cancellationReason && <div><h2>Cancellation reason</h2><p>{event.cancellationReason}</p></div>}
     </section>
     {hasPermission('EVENT_MANAGE') && cancelling && <EventCancellationDialog event={cancelling} onClose={() => setCancelling(null)} />}
     {hasPermission('EVENT_MANAGE') && reopening && <EventReopenDialog communityId={community.communityId} event={reopening} zone={zone} close={() => setReopening(null)} />}
@@ -154,7 +157,7 @@ function EventRecord({ id }: { id: string }) {
         {report.data.matches !== null && <div><span>Matches</span><strong>{report.data.matches}</strong></div>}
       </div>}
     </section>}
-    <section className="card"><div className="card-head"><h2>Attendees</h2><span className="muted">{event.attendeeCount} registered · {checkedInCount ?? '—'} checked in · {event.liveCount} live</span></div>
+    <section className="card"><div className="card-head"><h2>Attendees</h2><span className="muted">{event.attendeeCount} registered · {checkedInCount ?? '—'} checked in{editable && ` · ${event.liveCount} live`}</span></div>
       <div className="toolbar">
         <input type="search" aria-label="Search attendees" placeholder="Search by name or member ID" value={search} onChange={(e) => { setSearch(e.target.value); pager.setPage(1); }} />
         <button type="button" className="btn" disabled={attendees.isFetching || checkIn.isPending} onClick={() => void attendees.refetch()}>Refresh attendees</button>

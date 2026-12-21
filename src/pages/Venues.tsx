@@ -13,6 +13,14 @@ import { Badge, FilterSummary, ListCount, Modal, PageHeader, QueryState, errorMe
 
 const browserZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 const zones = [...new Set([browserZone, 'UTC', ...(Intl.supportedValuesOf?.('timeZone') ?? [])])];
+const venueStatuses = [['ACTIVE', 'Active'], ['RETIRED', 'Retired'], ['', 'All']] as const;
+type VenueFilter = typeof venueStatuses[number][0];
+
+function VenueStatusTabs({ value, onChange, label }: { value: VenueFilter; onChange: (status: VenueFilter) => void; label: string }) {
+  return <div className="tabs" role="group" aria-label={label}>
+    {venueStatuses.map(([status, title]) => <button key={title} aria-pressed={value === status} onClick={() => onChange(status)}>{title}</button>)}
+  </div>;
+}
 
 export function Venues() {
   const [editingVenue, setEditingVenue] = useState<Venue | null>(null);
@@ -22,9 +30,10 @@ export function Venues() {
   const { hasPermission, context } = useAdminContext();
   const [params, setParams] = useSearchParams();
   const [search, setSearch] = useState('');
+  const [status, setStatus] = useState<VenueFilter>('ACTIVE');
   const venues = useQuery({ queryKey: ['venues', community.communityId], queryFn: () => getVenues(community.communityId) });
   const q = search.trim().toLowerCase();
-  const rows = (venues.data ?? []).filter((v) => !q || [v.name, v.city, v.region, v.countryCode, v.details?.address, v.details?.locality, v.details?.venueType, v.details?.venueGroup, ...(v.details?.cuisines ?? [])].some((x) => x?.toLowerCase().includes(q)));
+  const rows = (venues.data ?? []).filter((v) => !status || (v.status === status && (status !== 'ACTIVE' || v.availableForBooking !== false))).filter((v) => !q || [v.name, v.city, v.region, v.countryCode, v.details?.address, v.details?.locality, v.details?.venueType, v.details?.venueGroup, ...(v.details?.cuisines ?? [])].some((x) => x?.toLowerCase().includes(q)));
   const { pageRows, ...pager } = usePagination(rows);
 
   return (
@@ -33,12 +42,13 @@ export function Venues() {
         actions={hasPermission('VENUE_MANAGE') && <button className="btn btn-primary" onClick={() => setParams({ new: '1' })}><Icon name="plus" /> Add a venue</button>} />
       <section className="card">
         <div className="toolbar">
+          <VenueStatusTabs value={status} onChange={(value) => { setStatus(value); pager.setPage(1); }} label="Filter venues by status" />
           <input type="search" aria-label="Search venues" placeholder="Search by name, location, type or cuisine" value={search} onChange={(e) => { setSearch(e.target.value); pager.setPage(1); }} />
           <ListCount count={venues.data ? rows.length : undefined} singular="venue" />
         </div>
         <FilterSummary labels={q ? [`Search: ${search.trim()}`] : []} onClear={() => { setSearch(''); pager.setPage(1); }} />
         <QueryState isLoading={venues.isLoading} error={venues.error} empty={venues.isSuccess && rows.length === 0}
-          emptyText={q ? 'No venues match your search.' : 'No venues yet.'} emptyIcon="venue" onRetry={() => void venues.refetch()} />
+          emptyText={q ? 'No venues match your search.' : status === 'ACTIVE' ? 'No active bookable venues.' : status === 'RETIRED' ? 'No retired venues.' : 'No venues yet.'} emptyIcon="venue" onRetry={() => void venues.refetch()} />
         {rows.length > 0 && (
           <div className="table-wrap" role="region" aria-label="Venues" tabIndex={0}>
             <table>
@@ -102,6 +112,7 @@ function VenuePackages({ venues }: { venues: Venue[] }) {
   const packages = useQuery({ queryKey: ['venue-packages', community.communityId], queryFn: () => getVenuePackages(community.communityId) });
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<VenuePackage | null>(null);
+  const [status, setStatus] = useState<VenueFilter>('ACTIVE');
   const emptyForm = { venueId: '', name: '', description: '', price: '', currency: 'MYR', minGuests: '1', maxGuests: '20' };
   const [form, setForm] = useState(emptyForm);
   const [error, setError] = useState<string | null>(null);
@@ -155,12 +166,15 @@ function VenuePackages({ venues }: { venues: Venue[] }) {
   };
   const canManageVenue = (id: string) => venues.some((venue) => venue.venueId === id && (context.isPlatformAdmin || !venue.ownerCommunityId || venue.ownerCommunityId === community.communityId));
   const venueName = (id: string) => venues.find((v) => v.venueId === id)?.name ?? id;
+  const packageRows = (packages.data ?? []).filter((value) => !status || (value.status === status &&
+    (status !== 'ACTIVE' || venues.some((venue) => venue.venueId === value.venueId && venue.status === 'ACTIVE' && venue.availableForBooking !== false))));
   return <>
     <section className="card">
       <PageHeader title="Venue packages" actions={<button className="btn btn-primary" disabled={!venues.some((v) => canManageVenue(v.venueId) && v.status === 'ACTIVE')} onClick={() => showForm(null)}><Icon name="plus" /> Add package</button>} />
-      <QueryState isLoading={packages.isLoading} error={packages.error} empty={packages.isSuccess && (packages.data?.length ?? 0) === 0} emptyText="No venue packages yet." emptyIcon="venue" onRetry={() => void packages.refetch()} />
-      {!!packages.data?.length && <div className="table-wrap"><table><thead><tr><th>Package</th><th>Venue</th><th>Commercial terms</th><th>Status</th><th><span className="sr-only">Actions</span></th></tr></thead><tbody>
-        {packages.data.map((p) => <tr key={p.venuePackageId}><td><strong>{p.name}</strong><span className="sub">{p.venuePackageId}</span></td><td>{venueName(p.venueId)}</td><td>{p.currency} {(p.priceMinor / 100).toFixed(2)}<span className="sub">{p.minGuests}–{p.maxGuests} guests</span></td><td><Badge value={p.status} /></td><td><div className="row-actions">
+      <div className="toolbar"><VenueStatusTabs value={status} onChange={setStatus} label="Filter venue packages by status" /><ListCount count={packages.data ? packageRows.length : undefined} singular="package" /></div>
+      <QueryState isLoading={packages.isLoading} error={packages.error} empty={packages.isSuccess && packageRows.length === 0} emptyText={status === 'ACTIVE' ? 'No active bookable venue packages.' : status === 'RETIRED' ? 'No retired venue packages.' : 'No venue packages yet.'} emptyIcon="venue" onRetry={() => void packages.refetch()} />
+      {!!packageRows.length && <div className="table-wrap"><table><thead><tr><th>Package</th><th>Venue</th><th>Commercial terms</th><th>Status</th><th><span className="sr-only">Actions</span></th></tr></thead><tbody>
+        {packageRows.map((p) => <tr key={p.venuePackageId}><td><strong>{p.name}</strong><span className="sub">{p.venuePackageId}</span></td><td>{venueName(p.venueId)}{!venues.some((venue) => venue.venueId === p.venueId && venue.status === 'ACTIVE' && venue.availableForBooking !== false) && <span className="sub">Venue unavailable for booking</span>}</td><td>{p.currency} {(p.priceMinor / 100).toFixed(2)}<span className="sub">{p.minGuests}–{p.maxGuests} guests</span></td><td><Badge value={p.status} /></td><td><div className="row-actions">
           {canManageVenue(p.venueId) && p.status === 'ACTIVE' && <button className="btn btn-sm" disabled={changeStatus.isPending} onClick={() => showForm(p)}>Edit</button>}
           <button className="btn btn-sm" disabled={!canManageVenue(p.venueId) || changeStatus.isPending || !venues.some((venue) => venue.venueId === p.venueId && venue.status === 'ACTIVE')} onClick={() => void requestStatusChange(p)}>{p.status === 'ACTIVE' ? 'Retire' : 'Reactivate'}</button>
         </div></td></tr>)}
