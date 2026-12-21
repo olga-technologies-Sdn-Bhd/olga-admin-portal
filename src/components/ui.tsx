@@ -20,8 +20,8 @@ const tone: Record<string, string> = {
   HIDDEN: 'bad', CANCELLED: 'bad', REJECTED: 'bad', FAILED: 'bad', RETIRED: 'neutral', HIGH: 'bad', URGENT: 'bad', NORMAL: 'neutral', LOW: 'neutral',
 };
 
-export function Badge({ value }: { value: string }) {
-  return <span className={`badge badge-${tone[value] ?? 'neutral'}`}>{statusLabel(value)}</span>;
+export function Badge({ value, toneOverride }: { value: string; toneOverride?: string }) {
+  return <span className={`badge badge-${toneOverride ?? tone[value] ?? 'neutral'}`}>{statusLabel(value)}</span>;
 }
 
 export function statusLabel(value: string) {

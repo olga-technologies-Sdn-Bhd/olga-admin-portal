@@ -4,14 +4,18 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { createEvent, getEvent, getVenueOverlap, getVenuePackages, getVenues, pageEvents, publishEvent, updateEvent } from '../api/admin';
 import { EventCancellationDialog } from '../components/EventCancellationDialog';
 import { communityUrl, useAdminContext, useCommunity } from '../admin/adminContextState';
-import { EVENT_STATUSES, type AdminEvent, type EventInput, type EventStatus } from '../api/types';
+import type { AdminEvent, EventInput } from '../api/types';
 import { LoadMoreRecords } from '../components/Pagination';
 import { useConfirm, useToast } from '../components/feedback';
 import { Icon } from '../components/icons';
 import { VenueForm } from './Venues';
-import { ActionMenu, Badge, FilterSummary, ListCount, Modal, PageHeader, QueryState, SortableHeader, errorMessage, fmtDate, statusLabel } from '../components/ui';
+import { ActionMenu, Badge, FilterSummary, ListCount, Modal, PageHeader, QueryState, SortableHeader, errorMessage, fmtDate } from '../components/ui';
 import { eventTimeInput, eventTimeInstant, eventTimeZone } from '../components/eventTime';
 import { effectiveEventStatus, useEventStatusNow } from '../components/eventStatus';
+
+const eventTabs = [['UPCOMING', 'Upcoming'], ['LIVE', 'Live'], ['DRAFT', 'Drafts'], ['COMPLETED', 'Completed'], ['CANCELLED', 'Cancelled'], ['', 'All']] as const;
+type EventView = typeof eventTabs[number][0];
+type EventSort = { key: 'name' | 'startsAt' | 'attendeeCount' | 'status'; direction: 'asc' | 'desc' };
 
 export function Events() {
   const community = useCommunity();
@@ -21,28 +25,33 @@ export function Events() {
   const confirm = useConfirm();
   const [params, setParams] = useSearchParams();
   const [search, setSearch] = useState('');
-  const [status, setStatus] = useState<EventStatus | ''>('');
+  const view = params.get('view');
+  const status: EventView = view === 'ALL' ? '' : eventTabs.find(([value]) => value === view)?.[0] ?? 'UPCOMING';
   const [cancelling, setCancelling] = useState<AdminEvent | null>(null);
-  const [sort, setSort] = useState<{ key: 'name' | 'startsAt' | 'attendeeCount' | 'status'; direction: 'asc' | 'desc' }>({ key: 'startsAt', direction: 'desc' });
+  const [sort, setSort] = useState<EventSort | null>(null);
   const editingId = params.get('edit');
-  const creating = !editingId && params.get('new') === '1';
+  const duplicateId = editingId ? null : params.get('duplicate');
+  const detailId = editingId || duplicateId;
+  const creating = !detailId && params.get('new') === '1';
   const events = useInfiniteQuery({
     queryKey: ['events', community.communityId, 'page', status, search.trim()],
     queryFn: ({ pageParam }) => pageEvents(community.communityId, status, search.trim(), pageParam),
     initialPageParam: null as string | null,
     getNextPageParam: (page) => page.nextCursor,
+    refetchInterval: status === 'UPCOMING' || status === 'LIVE' ? 30_000 : false,
   });
   const editQuery = useQuery({
-    queryKey: ['events', community.communityId, 'record', editingId],
-    queryFn: () => getEvent(community.communityId, editingId ?? ''),
-    enabled: Boolean(editingId) && hasPermission('EVENT_MANAGE'),
+    queryKey: ['events', community.communityId, 'record', detailId],
+    queryFn: () => getEvent(community.communityId, detailId ?? ''),
+    enabled: Boolean(detailId) && hasPermission('EVENT_MANAGE'),
   });
   const venues = useQuery({ queryKey: ['venues', community.communityId], queryFn: () => getVenues(community.communityId), enabled: hasPermission('VENUE_READ') });
   const loadedEvents = events.data?.pages.flatMap((page) => page.items) ?? [];
   const requestedEvent = editQuery.data;
   const now = useEventStatusNow(requestedEvent ? [...loadedEvents, requestedEvent] : loadedEvents);
   const editStatus = requestedEvent && effectiveEventStatus(requestedEvent, now);
-  const editing = requestedEvent && editStatus !== 'CANCELLED' && editStatus !== 'COMPLETED' ? requestedEvent : null;
+  const editing = editingId && requestedEvent && editStatus !== 'CANCELLED' && editStatus !== 'COMPLETED' ? requestedEvent : null;
+  const duplicate = duplicateId && requestedEvent && (editStatus === 'CANCELLED' || editStatus === 'COMPLETED') ? requestedEvent : null;
 
   const refresh = () => {
     void qc.invalidateQueries({ queryKey: ['events', community.communityId] });
@@ -61,15 +70,26 @@ export function Events() {
   });
 
   const q = search.trim().toLowerCase();
-  const rows = loadedEvents
-    .filter((e) => (!status || effectiveEventStatus(e, now) === status) && (!q || e.name.toLowerCase().includes(q) || (e.venue ?? '').toLowerCase().includes(q)))
-    .sort((a, b) => {
+  const rows = loadedEvents.filter((e) => {
+    const effective = effectiveEventStatus(e, now);
+    const matches = !status || (status === 'UPCOMING' ? (effective === 'PUBLISHED' || effective === 'ACTIVE') && Date.parse(e.startsAt) > now
+      : status === 'LIVE' ? (effective === 'PUBLISHED' || effective === 'ACTIVE') && Date.parse(e.startsAt) <= now && Date.parse(e.endsAt) > now
+      : effective === status);
+    return matches && (!q || e.name.toLowerCase().includes(q) || (e.venue ?? '').toLowerCase().includes(q));
+  });
+  if (!sort) rows.sort((a, b) => {
+    const timestamp = (e: AdminEvent) => Date.parse(status === 'COMPLETED' ? e.endsAt : status === 'CANCELLED' ? e.updatedAt : status === 'DRAFT' ? e.createdAt : e.startsAt);
+    return status === 'UPCOMING' ? timestamp(a) - timestamp(b) : timestamp(b) - timestamp(a);
+  });
+  if (sort) rows.sort((a, b) => {
       const left = sort.key === 'startsAt' ? Date.parse(a.startsAt) : sort.key === 'status' ? effectiveEventStatus(a, now) : a[sort.key];
       const right = sort.key === 'startsAt' ? Date.parse(b.startsAt) : sort.key === 'status' ? effectiveEventStatus(b, now) : b[sort.key];
       const result = typeof left === 'number' && typeof right === 'number' ? left - right : String(left).localeCompare(String(right));
       return sort.direction === 'asc' ? result : -result;
     });
-  const changeSort = (key: typeof sort.key) => setSort((current) => ({ key, direction: current.key === key && current.direction === 'asc' ? 'desc' : 'asc' }));
+  const changeSort = (key: EventSort['key']) => setSort((current) => ({ key, direction: current?.key === key && current.direction === 'asc' ? 'desc' : 'asc' }));
+  const activeSort: EventSort = sort ?? { key: 'startsAt', direction: status === 'UPCOMING' ? 'asc' : 'desc' };
+  const scheduleSorted = sort !== null || status === 'UPCOMING' || status === 'LIVE' || status === '';
 
   const publish = async (e: AdminEvent) => {
     const zone = eventTimeZone(e.venueId, venues.data);
@@ -80,33 +100,42 @@ export function Events() {
     const ok = await confirm({ title: `Publish ${e.name}?`, message: `${fmtDate(e.startsAt, zone)} to ${fmtDate(e.endsAt, zone)} (${zone}). Members will be able to see the event and register in the app.${warning}`, confirmLabel: 'Publish event' });
     if (ok) transition.mutate(e);
   };
-  const closeForm = () => setParams({}, { replace: true });
+  const selectView = (value: EventView) => {
+    setSort(null);
+    setParams({ view: value || 'ALL' }, { replace: true });
+  };
+  const closeForm = () => setParams({ view: status || 'ALL' }, { replace: true });
+  const savedEvent = (saved: AdminEvent) => {
+    refresh();
+    if (editing) { closeForm(); return; }
+    setSearch('');
+    selectView(saved.status === 'DRAFT' ? 'DRAFT' : Date.parse(saved.startsAt) <= Date.now() ? 'LIVE' : 'UPCOMING');
+  };
 
   return (
     <>
       <PageHeader title="Events"
-        actions={hasPermission('EVENT_MANAGE') && <button className="btn btn-primary" onClick={() => setParams({ new: '1' })}><Icon name="plus" /> New event</button>} />
+        actions={hasPermission('EVENT_MANAGE') && <button className="btn btn-primary" onClick={() => setParams({ view: status || 'ALL', new: '1' })}><Icon name="plus" /> New event</button>} />
       <section className="card">
         <div className="toolbar">
           <input type="search" aria-label="Search events" placeholder="Search by name or venue" value={search} onChange={(e) => { setSearch(e.target.value); }} />
-          <select aria-label="Filter by status" value={status} onChange={(e) => { setStatus(e.target.value as EventStatus | ''); }}>
-            <option value="">All statuses</option>
-            {EVENT_STATUSES.map((value) => <option key={value} value={value}>{statusLabel(value)}</option>)}
-          </select>
+          <div className="tabs" role="group" aria-label="Event lifecycle">
+            {eventTabs.map(([value, label]) => <button key={label} aria-pressed={status === value} onClick={() => selectView(value)}>{label}</button>)}
+          </div>
           <ListCount count={events.data ? rows.length : undefined} singular="event" />
         </div>
-        <FilterSummary labels={[q && `Search: ${search.trim()}`, status && `Status: ${statusLabel(status)}`].filter(Boolean) as string[]}
-          onClear={() => { setSearch(''); setStatus(''); }} />
+        <FilterSummary labels={[q && `Search: ${search.trim()}`, status && `Status: ${eventTabs.find(([value]) => value === status)?.[1]}`].filter(Boolean) as string[]}
+          onClear={() => { setSearch(''); selectView(''); }} />
         <QueryState isLoading={events.isLoading} error={events.error} empty={events.isSuccess && rows.length === 0}
           emptyText={q || status ? 'No events match these filters.' : 'No events yet.'} emptyIcon="calendar" onRetry={() => void events.refetch()} />
         {rows.length > 0 && (
           <div className="table-wrap events-table-wrap" role="region" aria-label="Events" tabIndex={0}>
             <table className="events-table">
               <thead><tr>
-                <SortableHeader label="Event" active={sort.key === 'name'} direction={sort.direction} onSort={() => changeSort('name')} />
-                <SortableHeader label="When" active={sort.key === 'startsAt'} direction={sort.direction} onSort={() => changeSort('startsAt')} />
-                <SortableHeader label="Participation" active={sort.key === 'attendeeCount'} direction={sort.direction} onSort={() => changeSort('attendeeCount')} />
-                <SortableHeader label="Status" active={sort.key === 'status'} direction={sort.direction} onSort={() => changeSort('status')} />
+                <SortableHeader label="Event" active={activeSort.key === 'name'} direction={activeSort.direction} onSort={() => changeSort('name')} />
+                <SortableHeader label="When" active={scheduleSorted && activeSort.key === 'startsAt'} direction={activeSort.direction} onSort={() => changeSort('startsAt')} />
+                <SortableHeader label="Participation" active={activeSort.key === 'attendeeCount'} direction={activeSort.direction} onSort={() => changeSort('attendeeCount')} />
+                <SortableHeader label="Status" active={activeSort.key === 'status'} direction={activeSort.direction} onSort={() => changeSort('status')} />
                 <th><span className="sr-only">Actions</span></th>
               </tr></thead>
               <tbody>
@@ -117,17 +146,21 @@ export function Events() {
                   const zone = eventTimeZone(e.venueId, venues.data);
                   return (
                     <tr key={e.eventId}>
-                      <td><Link className="record-link" to={communityUrl(community.communityId, `events/${encodeURIComponent(e.eventId)}`)}><strong>{e.name}</strong></Link><span className="sub">{e.venue ?? 'Venue to be confirmed'}{e.origin === 'MEMBER' ? ` · Member hosted${e.hostMemberId ? ` by ${e.hostMemberId}` : ''}` : ''}</span></td>
-                      <td>{fmtDate(e.startsAt, zone)}<span className="sub">Ends {fmtDate(e.endsAt, zone)} · {zone}</span></td>
-                      <td>{e.attendeeCount} registered<span className="sub">{e.liveCount > 0 ? <><span className="live-dot" />{e.liveCount} live now</> : e.liveModeEnabled ? 'Go Live enabled' : 'Go Live off'}</span></td>
-                      <td><Badge value={displayedStatus} /></td>
+                      <td><Link className="record-link" to={`${communityUrl(community.communityId, `events/${encodeURIComponent(e.eventId)}`)}?view=${status || 'ALL'}`}><strong>{e.name}</strong></Link><span className="sub">{e.venue ?? 'Venue to be confirmed'}{e.origin === 'MEMBER' ? ` · Member hosted${e.hostMemberId ? ` by ${e.hostMemberId}` : ''}` : ''}</span></td>
+                      <td>{fmtDate(e.startsAt, zone)}<span className="sub">Ends {fmtDate(e.endsAt, zone)} · {zone}</span>
+                        {displayedStatus === 'CANCELLED' && <span className="sub">Cancelled {fmtDate(e.updatedAt, zone)}</span>}
+                        {displayedStatus === 'DRAFT' && <span className="sub">Created {fmtDate(e.createdAt, zone)}</span>}
+                      </td>
+                      <td>{e.attendeeCount} registered<span className="sub">{!editable ? (displayedStatus === 'CANCELLED' ? 'Cancelled' : 'Event ended') : e.liveCount > 0 ? <><span className="live-dot" />{e.liveCount} live now</> : e.liveModeEnabled ? 'Go Live enabled' : 'Go Live off'}</span></td>
+                      <td><Badge value={displayedStatus} toneOverride={displayedStatus === 'COMPLETED' ? 'ok' : undefined} /></td>
                       <td>
                         <div className="row-actions">
                           {hasPermission('EVENT_MANAGE') && editable && <ActionMenu label={`Actions for ${e.name}`}>
-                            {editable && <button className="btn btn-sm" onClick={() => setParams({ edit: e.eventId })}><Icon name="edit" /> Edit dates &amp; details</button>}
+                            {editable && <button className="btn btn-sm" onClick={() => setParams({ view: status || 'ALL', edit: e.eventId })}><Icon name="edit" /> Edit dates &amp; details</button>}
                             {e.status === 'DRAFT' && <button className="btn btn-sm" disabled={pending || (hasPermission('VENUE_READ') && !!e.venueId && venues.isPending)} onClick={() => void publish(e)}><Icon name="send" /> Publish event</button>}
                             <button className="btn btn-sm btn-danger" disabled={pending} onClick={() => setCancelling(e)}><Icon name="ban" /> Cancel event</button>
                           </ActionMenu>}
+                          {hasPermission('EVENT_MANAGE') && !editable && <button className="btn btn-sm" onClick={() => setParams({ view: status || 'ALL', duplicate: e.eventId })}>Duplicate</button>}
                         </div>
                       </td>
                     </tr>
@@ -139,18 +172,19 @@ export function Events() {
         )}
         {events.hasNextPage && <LoadMoreRecords pending={events.isFetching} load={() => void events.fetchNextPage()} />}
       </section>
-      {hasPermission('EVENT_MANAGE') && (creating || editing) && <EventForm key={editing?.eventId ?? 'new'} event={editing} onClose={closeForm} onSaved={refresh} />}
+      {hasPermission('EVENT_MANAGE') && (creating || editing || duplicate) && <EventForm key={editing?.eventId ?? duplicate?.eventId ?? 'new'} event={editing || null} duplicate={duplicate || null} onClose={closeForm} onSaved={savedEvent} />}
       {hasPermission('EVENT_MANAGE') && cancelling && <EventCancellationDialog event={cancelling} onClose={() => setCancelling(null)} />}
-      {hasPermission('EVENT_MANAGE') && editingId && !editing && (editQuery.isSuccess || editQuery.isError) && <Modal title="Event unavailable for editing" onClose={closeForm}>
-        <p>{editQuery.error ? errorMessage(editQuery.error) : 'Completed and cancelled events can be viewed in event history.'}</p>
+      {hasPermission('EVENT_MANAGE') && detailId && !editing && !duplicate && (editQuery.isSuccess || editQuery.isError) && <Modal title={duplicateId ? "Event unavailable for duplication" : "Event unavailable for editing"} onClose={closeForm}>
+        <p>{editQuery.error ? errorMessage(editQuery.error) : duplicateId ? 'Only completed or cancelled events can be duplicated here.' : 'Completed and cancelled events can be viewed in event history.'}</p>
         <div className="dialog-actions"><button type="button" className="btn" onClick={closeForm}>Back to events</button></div>
       </Modal>}
     </>
   );
 }
-function EventForm({ event: initialEvent, onClose, onSaved }: { event: AdminEvent | null; onClose: () => void; onSaved: () => void }) {
+function EventForm({ event: initialEvent, duplicate, onClose, onSaved }: { event: AdminEvent | null; duplicate: AdminEvent | null; onClose: () => void; onSaved: (saved: AdminEvent) => void }) {
   // Keep the ETag paired with the values the operator opened, even if the list refetches.
   const [event] = useState(initialEvent);
+  const source = event ?? duplicate;
   const community = useCommunity();
   const { hasPermission } = useAdminContext();
   const canReadVenues = hasPermission('VENUE_READ');
@@ -160,18 +194,18 @@ function EventForm({ event: initialEvent, onClose, onSaved }: { event: AdminEven
   const [defaultDate] = useState(() => new Date(Date.now() + 7 * 86_400_000).toISOString());
   const [addedVenue, setAddedVenue] = useState<{ venueId: string; timezoneId: string } | null>(null);
   const [form, setForm] = useState(() => ({
-    name: event?.name ?? '',
-    description: event?.description ?? '',
+    name: source?.name ?? '',
+    description: source?.description ?? '',
     startsAt: null as string | null,
     endsAt: null as string | null,
     venueId: event?.venueId ?? '',
-    liveModeEnabled: event?.liveModeEnabled ?? true,
+    liveModeEnabled: source?.liveModeEnabled ?? true,
     hostMemberId: event?.hostMemberId ?? '',
-    capacity: event?.capacity?.toString() ?? '',
-    minAttendees: event?.minAttendees?.toString() ?? '',
-    theme: event?.theme ?? '',
+    capacity: source?.capacity?.toString() ?? '',
+    minAttendees: source?.minAttendees?.toString() ?? '',
+    theme: source?.theme ?? '',
     venuePackageId: event?.venuePackageId ?? '',
-    customVenueText: event?.customVenueText ?? '',
+    customVenueText: source?.customVenueText ?? '',
   }));
   const [error, setError] = useState<string | null>(null);
   const [addingVenue, setAddingVenue] = useState(false);
@@ -202,7 +236,7 @@ function EventForm({ event: initialEvent, onClose, onSaved }: { event: AdminEven
     },
     onSuccess: (saved, { publish }) => {
       toast('success', event ? `${saved.name} updated` : `${saved.name} ${publish ? 'published' : 'saved as draft'}`);
-      onSaved();
+      onSaved(saved);
     },
     onError: (e) => setError(errorMessage(e)),
   });
@@ -271,11 +305,11 @@ function EventForm({ event: initialEvent, onClose, onSaved }: { event: AdminEven
         venuePackageId: form.venuePackageId || null,
         customVenueText: form.customVenueText.trim() || null,
       },
-    }, { onSuccess: onClose });
+    });
   };
 
   return (
-    <Modal title={event ? 'Edit event' : 'New event'} onClose={onClose} closeDisabled={save.isPending} wide actions={<>
+    <Modal title={event ? 'Edit event' : duplicate ? 'Duplicate event' : 'New event'} onClose={onClose} closeDisabled={save.isPending} wide actions={<>
       {error && <p className="form-error" role="alert">{error}</p>}
       <button type="button" className="btn" disabled={save.isPending} onClick={onClose}>Cancel</button>
       {event ? (
@@ -290,6 +324,7 @@ function EventForm({ event: initialEvent, onClose, onSaved }: { event: AdminEven
         <label className="full">Event name
           <input value={form.name} onChange={(e) => set('name', e.target.value)} maxLength={250} required autoFocus placeholder="e.g. Pune Founders Mixer" />
         </label>
+        {duplicate && <p className="full form-note">Choose a new schedule, venue and package for this event. Registrations and host assignments are excluded from the copy.</p>}
         <label className="full">Description <span className="hint">Optional, up to 2000 characters</span>
           <textarea value={form.description} onChange={(e) => set('description', e.target.value)} maxLength={2000} />
         </label>
