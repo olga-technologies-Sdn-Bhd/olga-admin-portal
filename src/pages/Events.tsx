@@ -1,7 +1,7 @@
 import { useId, useRef, useState, type FormEvent } from 'react';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useSearchParams } from 'react-router-dom';
-import { createEvent, getEvent, getVenuePackages, getVenues, pageEvents, publishEvent, updateEvent } from '../api/admin';
+import { createEvent, getEvent, getVenueOverlap, getVenuePackages, getVenues, pageEvents, publishEvent, updateEvent } from '../api/admin';
 import { EventCancellationDialog } from '../components/EventCancellationDialog';
 import { communityUrl, useAdminContext, useCommunity } from '../admin/adminContextState';
 import { EVENT_STATUSES, type AdminEvent, type EventInput, type EventStatus } from '../api/types';
@@ -73,7 +73,11 @@ export function Events() {
 
   const publish = async (e: AdminEvent) => {
     const zone = eventTimeZone(e.venueId, venues.data);
-    const ok = await confirm({ title: `Publish ${e.name}?`, message: `${fmtDate(e.startsAt, zone)} to ${fmtDate(e.endsAt, zone)} (${zone}). Members will be able to see the event and register in the app.`, confirmLabel: 'Publish event' });
+    const overlap = e.venueId && hasPermission('VENUE_READ')
+      ? await getVenueOverlap(community.communityId, e.venueId, e.startsAt, e.endsAt, e.eventId).catch(() => null)
+      : null;
+    const warning = overlap?.hasOverlap ? ' Another event overlaps this time at the selected venue. You can still publish.' : '';
+    const ok = await confirm({ title: `Publish ${e.name}?`, message: `${fmtDate(e.startsAt, zone)} to ${fmtDate(e.endsAt, zone)} (${zone}). Members will be able to see the event and register in the app.${warning}`, confirmLabel: 'Publish event' });
     if (ok) transition.mutate(e);
   };
   const closeForm = () => setParams({}, { replace: true });
@@ -181,6 +185,14 @@ function EventForm({ event: initialEvent, onClose, onSaved }: { event: AdminEven
   const startsInput = form.startsAt ?? (event ? eventTimeInput(event.startsAt, zone) : `${defaultDay}T09:00`);
   const endsInput = form.endsAt ?? (event ? eventTimeInput(event.endsAt, zone) : `${defaultDay}T17:00`);
 
+  const overlapStart = eventTimeInstant(startsInput, zone, event?.startsAt);
+  const overlapEnd = eventTimeInstant(endsInput, zone, event?.endsAt);
+  const overlap = useQuery({
+    queryKey: ['venue-overlap', community.communityId, form.venueId, overlapStart?.toISOString(), overlapEnd?.toISOString(), event?.eventId],
+    queryFn: () => getVenueOverlap(community.communityId, form.venueId, overlapStart!.toISOString(), overlapEnd!.toISOString(), event?.eventId),
+    enabled: canReadVenues && !awaitingZone && !!form.venueId && !!overlapStart && !!overlapEnd && overlapEnd > overlapStart,
+  });
+
   const save = useMutation({
     mutationFn: ({ input, publish }: { input: EventInput; publish: boolean }) => {
       const fingerprint = JSON.stringify({ input, publish, version: event?.etag });
@@ -233,9 +245,13 @@ function EventForm({ event: initialEvent, onClose, onSaved }: { event: AdminEven
         })) return;
       }
     }
+    const overlapWarning = publish && form.venueId && canReadVenues
+      ? await getVenueOverlap(community.communityId, form.venueId, startsAt.toISOString(), endsAt.toISOString(), event?.eventId).catch(() => null)
+      : null;
+    const warning = overlapWarning?.hasOverlap ? ' Another event overlaps this time at the selected venue. You can still publish.' : '';
     if (publish && !await confirm({
       title: `Publish ${form.name.trim()}?`,
-      message: `${fmtDate(startsAt.toISOString(), zone)} to ${fmtDate(endsAt.toISOString(), zone)} (${zone}). Members will be able to see the event and register in the app.`,
+      message: `${fmtDate(startsAt.toISOString(), zone)} to ${fmtDate(endsAt.toISOString(), zone)} (${zone}). Members will be able to see the event and register in the app.${warning}`,
       confirmLabel: 'Publish event',
     })) return;
     if (event && effectiveEventStatus(event, Date.now()) === 'COMPLETED') {
@@ -293,13 +309,14 @@ function EventForm({ event: initialEvent, onClose, onSaved }: { event: AdminEven
         {canReadVenues && <label className="full">Venue {hasPermission('VENUE_MANAGE') && <span className="hint">Missing one? <button type="button" className="link-btn" style={{ padding: 0 }} onClick={() => setAddingVenue(true)}>Add a venue</button></span>}
           <select value={form.venueId} onChange={(e) => { set('venueId', e.target.value); set('venuePackageId', ''); }}>
             <option value="">Venue to be confirmed</option>
-            {form.venueId && !venues.data?.some((v) => v.venueId === form.venueId && v.status === 'ACTIVE') &&
+            {form.venueId && !venues.data?.some((v) => v.venueId === form.venueId && v.status === 'ACTIVE' && v.availableForBooking !== false) &&
               <option value={form.venueId}>{event?.venue ?? form.venueId}</option>}
-            {(venues.data ?? []).filter((v) => v.status === 'ACTIVE').map((v) => (
+            {(venues.data ?? []).filter((v) => v.status === 'ACTIVE' && v.availableForBooking !== false).map((v) => (
               <option key={v.venueId} value={v.venueId}>{[v.name, v.details?.locality, v.city].filter(Boolean).join(', ')}</option>
             ))}
           </select>
         </label>}
+        {overlap.data?.hasOverlap && <p className="full form-note venue-overlap-warning" role="status">Another event overlaps this time at the selected venue. You can still schedule your event.</p>}
         {canReadVenues && !!form.venueId && <label className="full">Venue package
           <select value={form.venuePackageId} onChange={(e) => { const id = e.target.value; const selected = packages.data?.find((p) => p.venuePackageId === id); setForm((value) => ({ ...value, venuePackageId: id, capacity: selected && !value.capacity ? selected.maxGuests.toString() : value.capacity })); }}>
             <option value="">No package</option>

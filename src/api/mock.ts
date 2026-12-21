@@ -22,7 +22,7 @@ const members: AdminMember[] = names.map((n, i) => ({
 }));
 
 const venues: Venue[] = [
-  { venueId: 'ven_olympia', name: 'Olympia London', countryCode: 'GB', region: null, city: 'London', timezoneId: 'Europe/London', status: 'ACTIVE', etag: '"1"', createdAt: iso(-90) },
+  { venueId: 'ven_olympia', availability: 'PLATFORM', ownerCommunityId: 'olga', availableForBooking: true, name: 'Olympia London', countryCode: 'GB', region: null, city: 'London', timezoneId: 'Europe/London', status: 'ACTIVE', etag: '"1"', createdAt: iso(-90) },
 ];
 
 const event = (eventId: string, name: string, start: number, status: AdminEvent['status'], attendeeCount: number): AdminEvent => ({
@@ -93,7 +93,7 @@ export function createEvent(input: EventInput, publish: boolean) {
 }
 
 export function createVenue(input: VenueInput) {
-  const row: Venue = { ...input, venueId: `ven_${crypto.randomUUID().slice(0, 8)}`, status: 'ACTIVE', etag: '"1"', createdAt: new Date().toISOString() };
+  const row: Venue = { availability: 'COMMUNITY', ownerCommunityId: 'olga', availableForBooking: true, ...input, venueId: `ven_${crypto.randomUUID().slice(0, 8)}`, status: 'ACTIVE', etag: '"1"', createdAt: new Date().toISOString() };
   venues.push(row);
   return delay(row);
 }

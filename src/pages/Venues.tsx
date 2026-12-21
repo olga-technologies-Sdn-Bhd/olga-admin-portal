@@ -4,7 +4,7 @@ import { useSearchParams } from 'react-router-dom';
 import { createVenue, createVenuePackage, getVenuePackages, getVenues, updateVenue, updateVenuePackage } from '../api/admin';
 import { mocksEnabled } from '../api/client';
 import { useAdminContext, useCommunity } from '../admin/adminContextState';
-import type { Venue, VenuePackage } from '../api/types';
+import type { Venue, VenueAvailability, VenuePackage } from '../api/types';
 import { Pagination, usePagination } from '../components/Pagination';
 import { useConfirm, useToast } from '../components/feedback';
 import { Icon } from '../components/icons';
@@ -19,7 +19,7 @@ export function Venues() {
   const [viewingVenue, setViewingVenue] = useState<Venue | null>(null);
   const [photoVenue, setPhotoVenue] = useState<Venue | null>(null);
   const community = useCommunity();
-  const { hasPermission } = useAdminContext();
+  const { hasPermission, context } = useAdminContext();
   const [params, setParams] = useSearchParams();
   const [search, setSearch] = useState('');
   const venues = useQuery({ queryKey: ['venues', community.communityId], queryFn: () => getVenues(community.communityId) });
@@ -42,17 +42,17 @@ export function Venues() {
         {rows.length > 0 && (
           <div className="table-wrap" role="region" aria-label="Venues" tabIndex={0}>
             <table>
-              <thead><tr><th>Venue</th><th>Location</th><th>Time zone</th><th>Status</th>{(hasPermission('VENUE_MANAGE') || !mocksEnabled()) && <th><span className="sr-only">Actions</span></th>}</tr></thead>
+              <thead><tr><th>Venue</th><th>Location</th><th>Time zone</th><th>Availability</th><th>Status</th>{(hasPermission('VENUE_MANAGE') || !mocksEnabled()) && <th><span className="sr-only">Actions</span></th>}</tr></thead>
               <tbody>
                 {pageRows.map((v) => (
                   <tr key={v.venueId}>
                     <td><button type="button" className="link-btn" onClick={() => setViewingVenue(v)}><strong>{v.name}</strong></button><span className="sub">{[v.details?.venueType, v.details?.cuisines?.join(', ')].filter(Boolean).join(' · ') || v.venueId}</span>{v.details?.venueGroup && <span className="sub">{v.details.venueGroup}</span>}</td>
                     <td>{[v.details?.locality, v.city, v.region].filter(Boolean).join(', ') || '—'}<span className="sub">{v.details?.address || v.countryCode}</span>{v.details?.address && <span className="sub">{v.countryCode}</span>}</td>
-                    <td>{v.timezoneId}</td>
+                    <td>{v.timezoneId}</td><td>{v.availableForBooking === false ? 'Existing events only' : v.availability === 'PLATFORM' ? 'Platform-wide' : 'Community-specific'}</td>
                     <td><Badge value={v.status} /></td>
                     {(hasPermission('VENUE_MANAGE') || !mocksEnabled()) && <td><div className="row-actions">
                       {!mocksEnabled() && <button type="button" className="btn btn-sm" aria-label={`Photo for ${v.name}`} onClick={() => setPhotoVenue(v)}>Photo</button>}
-                      {hasPermission('VENUE_MANAGE') && <button type="button" className="btn btn-sm" onClick={() => setEditingVenue(v)}>Edit venue</button>}
+                      {hasPermission('VENUE_MANAGE') && (context.isPlatformAdmin || !v.ownerCommunityId || v.ownerCommunityId === community.communityId) && <button type="button" className="btn btn-sm" onClick={() => setEditingVenue(v)}>Edit venue</button>}
                     </div></td>}
                   </tr>
                 ))}
@@ -66,8 +66,8 @@ export function Venues() {
       {hasPermission('VENUE_MANAGE') && params.get('new') === '1' && <VenueForm onClose={() => setParams({}, { replace: true })} />}
       {hasPermission('VENUE_MANAGE') && editingVenue && <VenueForm key={editingVenue.venueId} venue={editingVenue} onClose={() => setEditingVenue(null)} />}
       {viewingVenue && <VenueProfile venue={viewingVenue} close={() => setViewingVenue(null)} />}
-      {photoVenue && <VenueImageDialog key={photoVenue.venueId} communityId={community.communityId} venue={photoVenue}
-        manage={hasPermission('VENUE_MANAGE')} close={() => setPhotoVenue(null)} />}
+      {photoVenue && <VenueImageDialog key={photoVenue.venueId} communityId={context.isPlatformAdmin ? photoVenue.ownerCommunityId ?? community.communityId : community.communityId} venue={photoVenue}
+        manage={hasPermission('VENUE_MANAGE') && (context.isPlatformAdmin || !photoVenue.ownerCommunityId || photoVenue.ownerCommunityId === community.communityId)} close={() => setPhotoVenue(null)} />}
     </>
   );
 }
@@ -94,6 +94,8 @@ function VenueProfile({ venue, close }: { venue: Venue; close: () => void }) {
 function VenuePackages({ venues }: { venues: Venue[] }) {
   const formId = useId();
   const community = useCommunity();
+  const { context } = useAdminContext();
+  const venueScope = (id: string) => context.isPlatformAdmin ? venues.find((v) => v.venueId === id)?.ownerCommunityId ?? community.communityId : community.communityId;
   const qc = useQueryClient();
   const toast = useToast();
   const confirm = useConfirm();
@@ -112,7 +114,7 @@ function VenuePackages({ venues }: { venues: Venue[] }) {
     createRequest.current = { fingerprint: '', key: crypto.randomUUID() };
     setOpen(true);
   };
-  const refresh = () => qc.invalidateQueries({ queryKey: ['venue-packages', community.communityId] });
+  const refresh = () => qc.invalidateQueries({ queryKey: ['venue-packages'] });
   const create = useMutation({
     mutationFn: () => {
       const input = { venueId: form.venueId, name: form.name.trim(), description: form.description.trim() || null, priceMinor: Math.round(Number(form.price) * 100), currency: form.currency.trim().toUpperCase(), minGuests: Number(form.minGuests), maxGuests: Number(form.maxGuests) };
@@ -123,8 +125,8 @@ function VenuePackages({ venues }: { venues: Venue[] }) {
       const fingerprint = JSON.stringify(input);
       if (createRequest.current.fingerprint !== fingerprint) createRequest.current = { fingerprint, key: crypto.randomUUID() };
       return editing
-        ? updateVenuePackage(community.communityId, editing, input, createRequest.current.key)
-        : createVenuePackage(community.communityId, input, createRequest.current.key);
+        ? updateVenuePackage(venueScope(input.venueId), editing, input, createRequest.current.key)
+        : createVenuePackage(venueScope(input.venueId), input, createRequest.current.key);
     },
     onSuccess: async () => { toast('success', editing ? 'Venue package updated' : 'Venue package added'); await refresh(); setOpen(false); },
     onError: (e) => setError(errorMessage(e)),
@@ -133,7 +135,7 @@ function VenuePackages({ venues }: { venues: Venue[] }) {
     mutationFn: ({ value, status }: { value: VenuePackage; status: VenuePackage['status'] }) => {
       const fingerprint = JSON.stringify([community.communityId, value.venuePackageId, value.etag, status]);
       if (statusRequest.current.fingerprint !== fingerprint) statusRequest.current = { fingerprint, key: crypto.randomUUID() };
-      return updateVenuePackage(community.communityId, value, { ...value, status }, statusRequest.current.key);
+      return updateVenuePackage(venueScope(value.venueId), value, { ...value, status }, statusRequest.current.key);
     },
     onSuccess: async (_, { status }) => {
       toast('success', status === 'ACTIVE' ? 'Venue package reactivated' : 'Venue package retired');
@@ -151,15 +153,16 @@ function VenuePackages({ venues }: { venues: Venue[] }) {
     });
     if (accepted) changeStatus.mutate({ value, status: retire ? 'RETIRED' : 'ACTIVE' });
   };
+  const canManageVenue = (id: string) => venues.some((venue) => venue.venueId === id && (context.isPlatformAdmin || !venue.ownerCommunityId || venue.ownerCommunityId === community.communityId));
   const venueName = (id: string) => venues.find((v) => v.venueId === id)?.name ?? id;
   return <>
     <section className="card">
-      <PageHeader title="Venue packages" actions={<button className="btn btn-primary" onClick={() => showForm(null)}><Icon name="plus" /> Add package</button>} />
+      <PageHeader title="Venue packages" actions={<button className="btn btn-primary" disabled={!venues.some((v) => canManageVenue(v.venueId) && v.status === 'ACTIVE')} onClick={() => showForm(null)}><Icon name="plus" /> Add package</button>} />
       <QueryState isLoading={packages.isLoading} error={packages.error} empty={packages.isSuccess && (packages.data?.length ?? 0) === 0} emptyText="No venue packages yet." emptyIcon="venue" onRetry={() => void packages.refetch()} />
       {!!packages.data?.length && <div className="table-wrap"><table><thead><tr><th>Package</th><th>Venue</th><th>Commercial terms</th><th>Status</th><th><span className="sr-only">Actions</span></th></tr></thead><tbody>
         {packages.data.map((p) => <tr key={p.venuePackageId}><td><strong>{p.name}</strong><span className="sub">{p.venuePackageId}</span></td><td>{venueName(p.venueId)}</td><td>{p.currency} {(p.priceMinor / 100).toFixed(2)}<span className="sub">{p.minGuests}–{p.maxGuests} guests</span></td><td><Badge value={p.status} /></td><td><div className="row-actions">
-          {p.status === 'ACTIVE' && <button className="btn btn-sm" disabled={changeStatus.isPending} onClick={() => showForm(p)}>Edit</button>}
-          <button className="btn btn-sm" disabled={changeStatus.isPending || !venues.some((venue) => venue.venueId === p.venueId && venue.status === 'ACTIVE')} onClick={() => void requestStatusChange(p)}>{p.status === 'ACTIVE' ? 'Retire' : 'Reactivate'}</button>
+          {canManageVenue(p.venueId) && p.status === 'ACTIVE' && <button className="btn btn-sm" disabled={changeStatus.isPending} onClick={() => showForm(p)}>Edit</button>}
+          <button className="btn btn-sm" disabled={!canManageVenue(p.venueId) || changeStatus.isPending || !venues.some((venue) => venue.venueId === p.venueId && venue.status === 'ACTIVE')} onClick={() => void requestStatusChange(p)}>{p.status === 'ACTIVE' ? 'Retire' : 'Reactivate'}</button>
         </div></td></tr>)}
       </tbody></table></div>}
     </section>
@@ -169,7 +172,7 @@ function VenuePackages({ venues }: { venues: Venue[] }) {
       <button type="submit" form={formId} className="btn btn-primary" disabled={create.isPending}>{create.isPending ? 'Saving…' : editing ? 'Save package' : 'Add package'}</button>
     </>}><form id={formId} onSubmit={(e) => { e.preventDefault(); if (create.isPending) return; setError(null); if (!form.venueId || !form.name.trim()) { setError('Venue and package name are required.'); return; } create.mutate(); }}>
       <fieldset className="form" disabled={create.isPending}>
-      <label className="full">Venue<select disabled={!!editing} value={form.venueId} onChange={(e) => setForm((x) => ({ ...x, venueId: e.target.value }))}><option value="">Select a venue</option>{venues.filter((v) => v.status === 'ACTIVE' || v.venueId === editing?.venueId).map((v) => <option key={v.venueId} value={v.venueId}>{v.name}</option>)}</select></label>
+      <label className="full">Venue<select disabled={!!editing} value={form.venueId} onChange={(e) => setForm((x) => ({ ...x, venueId: e.target.value }))}><option value="">Select a venue</option>{venues.filter((v) => canManageVenue(v.venueId) && (v.status === 'ACTIVE' || v.venueId === editing?.venueId)).map((v) => <option key={v.venueId} value={v.venueId}>{v.name}</option>)}</select></label>
       <label className="full">Package name<input maxLength={120} value={form.name} onChange={(e) => setForm((x) => ({ ...x, name: e.target.value }))} /></label>
       <label className="full">Description<textarea maxLength={500} value={form.description} onChange={(e) => setForm((x) => ({ ...x, description: e.target.value }))} /></label>
       <label>Price<input type="number" min="0" step="0.01" value={form.price} onChange={(e) => setForm((x) => ({ ...x, price: e.target.value }))} /></label>
@@ -187,6 +190,8 @@ export function VenueForm({ onClose, onCreated, venue }: { onClose: () => void; 
   const community = useCommunity();
   const qc = useQueryClient();
   const toast = useToast();
+  const { context } = useAdminContext();
+  const [availability, setAvailability] = useState<VenueAvailability>(venue?.availability ?? 'COMMUNITY');
   const [form, setForm] = useState({
     name: venue?.name ?? '', city: venue?.city ?? '', region: venue?.region ?? '',
     countryCode: venue?.countryCode ?? '', timezoneId: venue?.timezoneId ?? '', status: venue?.status ?? 'ACTIVE',
@@ -202,6 +207,7 @@ export function VenueForm({ onClose, onCreated, venue }: { onClose: () => void; 
   const save = useMutation({
     mutationFn: () => {
       const input = {
+      ...(context.isPlatformAdmin ? { availability } : {}),
       name: form.name.trim(), countryCode: form.countryCode.trim().toUpperCase(), timezoneId: form.timezoneId,
       city: form.city.trim() || null, region: form.region.trim() || null,
       details: {
@@ -214,13 +220,14 @@ export function VenueForm({ onClose, onCreated, venue }: { onClose: () => void; 
       };
       const fingerprint = JSON.stringify({ input, status: form.status });
       if (createRequest.current.fingerprint !== fingerprint) createRequest.current = { fingerprint, key: crypto.randomUUID() };
-      return venue ? updateVenue(community.communityId, venue, { ...input, status: form.status }, createRequest.current.key)
+      return venue ? updateVenue(context.isPlatformAdmin ? venue.ownerCommunityId ?? community.communityId : community.communityId, venue, { ...input, status: form.status }, createRequest.current.key)
         : createVenue(community.communityId, input, createRequest.current.key);
     },
     onSuccess: async (v) => {
       toast('success', `${v.name} ${venue ? 'updated' : 'added'}`);
-      await qc.invalidateQueries({ queryKey: ['venues', community.communityId] });
-      if (venue) await qc.invalidateQueries({ queryKey: ['events', community.communityId] });
+      await qc.invalidateQueries({ queryKey: ['venues'] });
+      await qc.invalidateQueries({ queryKey: ['venue-packages'] });
+      if (venue) await qc.invalidateQueries({ queryKey: ['events'] });
     },
     onError: (e) => setError(errorMessage(e)),
   });
@@ -270,6 +277,13 @@ export function VenueForm({ onClose, onCreated, venue }: { onClose: () => void; 
             {[...new Set([form.timezoneId, ...zones])].filter(Boolean).map((z) => <option key={z}>{z}</option>)}
           </select>
         </label>
+        {context.isPlatformAdmin && <label className="full">Availability
+          <select value={availability} onChange={(e) => setAvailability(e.target.value as VenueAvailability)}>
+            <option value="COMMUNITY">Community-specific ({context.communities.find((c) => c.communityId === (venue?.ownerCommunityId ?? community.communityId))?.name ?? community.name})</option>
+            <option value="PLATFORM">Platform-wide</option>
+          </select>
+          <span className="hint">Platform-wide venues are available to all communities. Existing events keep their venue if availability changes.</span>
+        </label>}
         {venue && <label>Status
           <select value={form.status} onChange={(e) => set('status', e.target.value)}>
             <option value="ACTIVE">Active</option><option value="RETIRED">Retired</option>

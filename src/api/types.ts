@@ -130,8 +130,13 @@ export interface VenueDetails {
   contactPhone: string | null;
 }
 
+export type VenueAvailability = 'COMMUNITY' | 'PLATFORM';
+
 export interface Venue extends Versioned {
   venueId: string;
+  availability?: VenueAvailability;
+  ownerCommunityId?: string;
+  availableForBooking?: boolean;
   name: string;
   countryCode: string;
   region: string | null;
@@ -143,6 +148,7 @@ export interface Venue extends Versioned {
 }
 
 export interface VenueInput {
+  availability?: VenueAvailability;
   name: string;
   countryCode: string;
   timezoneId: string;
