@@ -293,6 +293,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--primary); outlin
 .form label, .form-grid label { display: flex; flex-direction: column; gap: 6px; font-size: var(--text-supporting); font-weight: 600; }
 .form label .hint { font-weight: 400; color: var(--muted); font-size: var(--text-supporting); }
 .form-note { margin: 0; }
+.venue-overlap-warning { padding: 10px 12px; border-radius: var(--control-radius); color: var(--warn); background: var(--warn-bg); }
 .form input, .form select, .form textarea, .form-grid input, .form-grid select, .form-grid textarea { width: 100%; font-weight: 400; }
 .check { flex-direction: row !important; align-items: center; gap: 10px !important; font-weight: 600 !important; }
 .check input { width: auto; accent-color: var(--primary); }

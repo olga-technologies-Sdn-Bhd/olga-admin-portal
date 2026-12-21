@@ -1,6 +1,6 @@
 # Mobile integration for events, venues, and personal data
 
-This guide describes the Core API contract from merge commit `4a24d76` and the member venue photo endpoint added afterward. The target environment needs database migrations `011` through `013` and the matching Core API and worker. Venue photo delivery uses the existing schema and private image storage. Run the acceptance checks below against that environment before releasing the mobile integration.
+This guide describes the Core API contract from merge commit `4a24d76` and the member venue photo endpoint added afterward. The target environment needs database migrations `011` through `013` and migration `021_venue_availability.sql` for shared venues, along with the matching Core API and worker. Venue photo delivery uses the existing schema and private image storage. Run the acceptance checks below against that environment before releasing the mobile integration.
 
 ## API conventions
 
@@ -14,7 +14,7 @@ This guide describes the Core API contract from merge commit `4a24d76` and the m
 | Endpoint | Integration |
 | --- | --- |
 | `GET /v1/events` | Current published and active events. Read optional `description` and `venue_id` alongside `venue`, `registration_status`, `registration_etag`, `host_member_id`, `capacity`, `remaining_seats`, `theme`, and `venue_package`. Use `venue_id` to open venue detail. Keep the venue label when there is only custom venue text. |
-| `GET /v1/venues` | Active venues in the member's community. Each row has `venue_id`, `name`, optional `city` and `region`, `country_code`, `members_here_now`, `upcoming_event_count`, and optional `next_event`. A venue can have zero upcoming events. |
+| `GET /v1/venues` | Active platform-wide venues and venues belonging to the member's community. Each row has `venue_id`, `name`, optional `city` and `region`, `country_code`, `members_here_now`, `upcoming_event_count`, and optional `next_event`. A venue can have zero upcoming events. |
 | `GET /v1/venues/{venueId}` | Venue details and current or upcoming events. Show an unavailable state on HTTP 404, including retired or out-of-scope venues. |
 | `GET /v1/venues/{venueId}/image` | Approved venue photo as binary `image/webp`. Use the venue ID from the venue or event response. See authentication and fallback behavior below. |
 | `POST /v1/events/{eventId}/register` | Register without a JSON body. Refresh event and registration state after success. Handle `EVENT_CAPACITY_EXCEEDED` as a full event. |
@@ -41,7 +41,8 @@ Use **Venues** in member-facing copy.
 
 | Endpoint | Contract |
 | --- | --- |
-| `GET /v1/me/hosting-venue-options` | Active venue and package choices, with the venue's `timezone_id`. |
+| `GET /v1/me/hosting-venue-options` | Active platform-wide and community-specific venue and package choices, with the venue's `timezone_id`. |
+| `GET /v1/me/hosting-venue-options/{venueId}/overlap?startsAt=...&endsAt=...&eventId=...` | Advisory `has_overlap` boolean for overlapping published or active events, including other communities. The optional event ID excludes the host's current event. Hosts can still save and publish. |
 | `GET /v1/me/hosted-events` and `GET /v1/me/hosted-events/{eventId}` | List owned events or load one event. The detail route returns an `ETag` header. |
 | `POST /v1/me/hosted-events` and `PUT /v1/me/hosted-events/{eventId}` | Create a draft or update the event. Send `name`, `starts_at`, and `ends_at`. Optional fields are `description`, `venue_id`, `venue_package_id`, `custom_venue_text`, `capacity`, `min_attendees`, and `theme`. Send `If-Match` on update and keep the returned ETag. |
 | `POST /v1/me/hosted-events/{eventId}/publish` and `POST /v1/me/hosted-events/{eventId}/cancel` | Send `If-Match` and an idempotency key. Both actions take no JSON body. |
@@ -69,8 +70,8 @@ Reopening an event is an admin action. It returns an eligible event to draft wit
 - A registered member receives an in-app notice after a date or venue change and sees current event details after refresh. An unrelated member receives no notice.
 - A cancelled event drops from discovery, while the recipient can still read the cancellation notice and its reason. Also check generic copy for a member-hosted cancellation.
 - An event that passes its end time is completed by the worker and no longer offers attendee actions. An admin-ended live session also clears from the member's UI.
-- Venue list, detail, and hosting options respect community boundaries. Cover a custom venue, an active venue with no upcoming events, and a retired venue.
-- Fetch an approved venue photo as a member of the owning community. Verify that a member of another community and a removed photo return 404, and that a caller without a signed member identity receives 401 outside the development override.
+- Venue list, detail, and hosting options include platform-wide venues and respect community-specific boundaries. Migration 021 makes existing venues platform-wide. Upcoming event and attendance data remain community-scoped. Cover a custom venue, an active venue with no upcoming events, and a retired venue.
+- Fetch an approved venue photo as a member of the owning community. Verify that a member of another community can read a platform-wide venue photo, and that a community-specific venue in another community and a removed photo return 404, and that a caller without a signed member identity receives 401 outside the development override.
 - Create, edit, publish, invite, and cancel a hosted event. Verify stale event and invitation ETags and retry an identical write with the same key.
 - Open a personal data export, refresh the matching request, and cover a device file-save failure.
 

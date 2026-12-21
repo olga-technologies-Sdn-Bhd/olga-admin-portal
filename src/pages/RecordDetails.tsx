@@ -254,6 +254,13 @@ export function MemberDetails() {
       <div><span>Who can see this profile</span><strong>{statusLabel(value.visibility)}</strong></div><div><span>Profile completion</span><strong>{Math.round(value.completenessScore)}%</strong></div>
       <div><span>Joined</span><strong>{fmtDate(value.createdAt)}</strong></div><div><span>Last updated</span><strong>{fmtDate(value.updatedAt)}</strong></div>
       <div><span>Member ID</span><code>{value.memberId}</code></div>
+      <div><span>Organisation</span><strong>{value.organization || '—'}</strong></div>
+      <div><span>Industry</span><strong>{value.industry || '—'}</strong></div>
+      <div><span>City</span><strong>{value.city || '—'}</strong></div>
+      <div><span>Offerings</span><strong>{value.offeringCount ?? '—'}</strong></div>
+      <div><span>Offering readiness</span><strong>{value.matchingReady == null ? '—' : value.matchingReady ? 'Ready' : 'Needs information'}</strong></div>
+      <div><span>Email</span><strong>{value.emailVerified == null ? '—' : value.emailVerified ? 'Verified' : 'Needs verification'}</strong></div>
+      <div><span>Mobile</span><strong>{value.phoneVerified == null ? '—' : value.phoneVerified ? 'Verified' : 'Needs verification'}</strong></div>
     </div>{value.headline && <p>{value.headline}</p>}</section></>;
 }
 

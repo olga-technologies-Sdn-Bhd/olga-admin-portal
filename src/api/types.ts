@@ -44,6 +44,13 @@ export interface AdminMember extends Versioned {
   profileStatus: ProfileStatus;
   visibility: string;
   completenessScore: number;
+  organization?: string | null;
+  industry?: string | null;
+  city?: string | null;
+  offeringCount?: number | null;
+  matchingReady?: boolean | null;
+  emailVerified?: boolean | null;
+  phoneVerified?: boolean | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -123,8 +130,13 @@ export interface VenueDetails {
   contactPhone: string | null;
 }
 
+export type VenueAvailability = 'COMMUNITY' | 'PLATFORM';
+
 export interface Venue extends Versioned {
   venueId: string;
+  availability?: VenueAvailability;
+  ownerCommunityId?: string;
+  availableForBooking?: boolean;
   name: string;
   countryCode: string;
   region: string | null;
@@ -136,6 +148,7 @@ export interface Venue extends Versioned {
 }
 
 export interface VenueInput {
+  availability?: VenueAvailability;
   name: string;
   countryCode: string;
   timezoneId: string;

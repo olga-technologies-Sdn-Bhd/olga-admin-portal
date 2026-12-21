@@ -163,6 +163,18 @@ export async function getVenues(communityId: string): Promise<Venue[]> {
   return mocksEnabled() ? (await mock()).list('venues') : request('GET', communityPath(communityId, 'venues'));
 }
 
+export async function getVenueOverlap(communityId: string, venueId: string, startsAt: string, endsAt: string, eventId?: string): Promise<{ hasOverlap: boolean }> {
+  if (mocksEnabled()) {
+    const events = await (await mock()).list('events');
+    return { hasOverlap: events.some((event) => event.venueId === venueId && event.eventId !== eventId &&
+      (event.status === 'PUBLISHED' || event.status === 'ACTIVE') &&
+      Date.parse(event.startsAt) < Date.parse(endsAt) && Date.parse(event.endsAt) > Date.parse(startsAt)) };
+  }
+  const query = new URLSearchParams({ startsAt, endsAt });
+  if (eventId) query.set('eventId', eventId);
+  return request('GET', itemPath(communityId, 'venues', venueId) + '/overlap?' + query);
+}
+
 export async function createVenue(communityId: string, input: VenueInput, idempotencyKey?: string): Promise<Venue> {
   if (mocksEnabled()) return (await mock()).createVenue(input);
   return request('POST', communityPath(communityId, 'venues'), input, { idempotencyKey });
