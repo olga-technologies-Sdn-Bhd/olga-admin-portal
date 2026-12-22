@@ -11,7 +11,11 @@ export function EventLiveControls({ communityId, eventId, zone }: { communityId:
   const confirm = useConfirm();
   const toast = useToast();
   const attempt = useRef<{ sessionId: string; key: string } | null>(null);
-  const sessions = useQuery({ queryKey: ['live-sessions', communityId, eventId], queryFn: () => getLiveSessions(communityId, eventId) });
+  const sessions = useQuery({
+    queryKey: ['live-sessions', communityId, eventId],
+    queryFn: () => getLiveSessions(communityId, eventId),
+    refetchInterval: 15_000,
+  });
   const end = useMutation({
     mutationFn: (row: AdminLiveSession) => {
       const value = attempt.current?.sessionId === row.sessionId ? attempt.current : { sessionId: row.sessionId, key: crypto.randomUUID() };

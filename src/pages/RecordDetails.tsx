@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { isVersionConflict } from '../components/DraftRecovery';
 import { checkInAttendee, getAttendees, getAuditEvents, getEvent, getEventReport, getEventReportCsv, getMember, getModerationReport, getPrivacyRequest, getSciApproval, getVenues, setEventCheckInPolicy, setMemberStatus, setPrivacyRequestStatus, setReportStatus, updateReportWorkflow } from '../api/admin';
 import { ApiError, mocksEnabled } from '../api/client';
 import type { AdminEvent } from '../api/types';
@@ -202,6 +203,8 @@ function EventRecord({ id }: { id: string }) {
 type WorkflowAction = { label: string; description: string; run: (reason?: string) => Promise<unknown>; danger?: boolean; reasonRequired?: boolean };
 
 function DetailActions({ actions, resource }: { actions: WorkflowAction[]; resource: string }) {
+  const { id = '' } = useParams();
+  const reasons = useRef<Record<string, string>>({});
   const { communityId } = useCommunity();
   const queryClient = useQueryClient();
   const confirm = useConfirm();
@@ -209,7 +212,8 @@ function DetailActions({ actions, resource }: { actions: WorkflowAction[]; resou
   const toast = useToast();
   const change = useMutation({
     mutationFn: ({ action, reason }: { action: WorkflowAction; reason?: string }) => action.run(reason),
-    onSuccess: async () => {
+    onSuccess: async (_, { action }) => {
+      delete reasons.current[`${communityId}:${resource}:${id}:${action.label}`];
       toast('success', 'Status updated.');
       await Promise.all([resource, 'stats', 'audit-events'].map((key) =>
         queryClient.invalidateQueries({ queryKey: [key, communityId] })));
@@ -221,14 +225,16 @@ function DetailActions({ actions, resource }: { actions: WorkflowAction[]; resou
     },
   });
   async function review(action: WorkflowAction) {
-    const options = { title: `${action.label}?`, message: action.description, confirmLabel: action.label, danger: action.danger };
+    const reasonKey = `${communityId}:${resource}:${id}:${action.label}`;
+    const options = { title: `${action.label}?`, message: action.description, confirmLabel: action.label, danger: action.danger, initialReason: reasons.current[reasonKey] };
     if (action.reasonRequired) {
       const reason = await confirmReason(options);
-      if (reason) change.mutate({ action, reason });
+      if (reason) { reasons.current[reasonKey] = reason; change.mutate({ action, reason }); }
     } else if (await confirm(options)) change.mutate({ action });
   }
   return <>{actions.map((action) => <button type="button" key={action.label} className={`btn${action.danger ? ' btn-danger' : ''}`}
-    disabled={change.isPending} onClick={() => void review(action)}>{change.isPending && change.variables?.action.label === action.label ? 'Saving…' : action.label}</button>)}</>;
+    disabled={change.isPending} onClick={() => void review(action)}>{change.isPending && change.variables?.action.label === action.label ? 'Saving…' : action.label}</button>)}
+    {isVersionConflict(change.error) && <span role="alert">This record changed. Your reason is kept; review the latest details and choose the action again.</span>}</>;
 }
 
 export function MemberDetails() {
@@ -271,7 +277,7 @@ export function ModerationDetails() {
   const community = useCommunity();
   const { hasPermission, context } = useAdminContext();
   const { id = '' } = useParams();
-  const query = useQuery({ queryKey: ['reports', community.communityId, id], queryFn: () => getModerationReport(community.communityId, id) });
+  const query = useQuery({ queryKey: ['reports', community.communityId, id], queryFn: () => getModerationReport(community.communityId, id), refetchInterval: 30_000 });
   const value = query.data;
   if (!value) return <Missing loading={query.isLoading} error={query.error} label="Report" />;
   const actions: WorkflowAction[] = [];
@@ -301,12 +307,13 @@ export function ModerationDetails() {
     run: () => setReportStatus(community.communityId, id, 'TRIAGED', value.etag),
   });
   if (mayDecide && open) actions.push(
-    { label: 'Record and close', description: 'Describe the action already taken. This closes the case; it does not suspend the member.', reasonRequired: true,
+    { label: 'Record completed action', description: 'Describe the action already taken, then close this case. To suspend the person, use Review / suspend profile first.', reasonRequired: true,
       run: (reason) => setReportStatus(community.communityId, id, 'ACTIONED', value.etag, reason) },
     { label: 'Close without action', description: 'Remove this report from the active queue.', danger: true, reasonRequired: true,
       run: (reason) => setReportStatus(community.communityId, id, 'CLOSED', value.etag, reason) });
   return <><PageHeader title={value.subjectDisplayName || 'Moderation report'} actions={<div className="row-actions">
     {back(communityUrl(community.communityId, 'moderation'), 'Back to safety & moderation')}
+    {value.subjectMemberId && hasPermission('MEMBER_READ') && <Link className="btn" to={communityUrl(community.communityId, `members/${encodeURIComponent(value.subjectMemberId)}`)}>{hasPermission('MEMBER_MANAGE') ? 'Review / suspend profile' : 'View profile'}</Link>}
     {hasPermission('MODERATION_MANAGE') && <DetailActions resource="reports" actions={actions} />}
   </div>} />
     <section className="card pad detail-page"><div className="detail-grid">

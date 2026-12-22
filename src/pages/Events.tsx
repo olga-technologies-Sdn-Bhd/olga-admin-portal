@@ -2,6 +2,7 @@ import { useId, useRef, useState, type FormEvent } from 'react';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useSearchParams } from 'react-router-dom';
 import { createEvent, getEvent, getVenueOverlap, getVenuePackages, getVenues, pageEvents, publishEvent, updateEvent } from '../api/admin';
+import { DraftRecovery, isVersionConflict } from '../components/DraftRecovery';
 import { EventCancellationDialog } from '../components/EventCancellationDialog';
 import { communityUrl, useAdminContext, useCommunity } from '../admin/adminContextState';
 import type { AdminEvent, EventInput } from '../api/types';
@@ -181,9 +182,19 @@ export function Events() {
     </>
   );
 }
+function eventDraft(event: AdminEvent, zone: string) {
+  return {
+    name: event.name, description: event.description ?? '',
+    startsAt: eventTimeInput(event.startsAt, zone), endsAt: eventTimeInput(event.endsAt, zone),
+    venueId: event.venueId ?? '', liveModeEnabled: event.liveModeEnabled, hostMemberId: event.hostMemberId ?? '',
+    capacity: event.capacity?.toString() ?? '', minAttendees: event.minAttendees?.toString() ?? '',
+    theme: event.theme ?? '', venuePackageId: event.venuePackageId ?? '', customVenueText: event.customVenueText ?? '',
+  };
+}
 function EventForm({ event: initialEvent, duplicate, onClose, onSaved }: { event: AdminEvent | null; duplicate: AdminEvent | null; onClose: () => void; onSaved: (saved: AdminEvent) => void }) {
   // Keep the ETag paired with the values the operator opened, even if the list refetches.
-  const [event] = useState(initialEvent);
+  const [event, setEvent] = useState(initialEvent);
+  const [conflict, setConflict] = useState(false);
   const source = event ?? duplicate;
   const community = useCommunity();
   const { hasPermission } = useAdminContext();
@@ -238,12 +249,12 @@ function EventForm({ event: initialEvent, duplicate, onClose, onSaved }: { event
       toast('success', event ? `${saved.name} updated` : `${saved.name} ${publish ? 'published' : 'saved as draft'}`);
       onSaved(saved);
     },
-    onError: (e) => setError(errorMessage(e)),
+    onError: (e) => { setError(errorMessage(e)); setConflict(Boolean(event) && isVersionConflict(e)); },
   });
 
   const submit = async (e: FormEvent, publish = false) => {
     e.preventDefault();
-    if (save.isPending || awaitingZone) return;
+    if (save.isPending || awaitingZone || conflict) return;
     setError(null);
     if (!form.name.trim()) { setError('Event name is required.'); return; }
     const capacity = form.capacity ? Number(form.capacity) : null;
@@ -310,17 +321,22 @@ function EventForm({ event: initialEvent, duplicate, onClose, onSaved }: { event
 
   return (
     <Modal title={event ? 'Edit event' : duplicate ? 'Duplicate event' : 'New event'} onClose={onClose} closeDisabled={save.isPending} wide actions={<>
-      {error && <p className="form-error" role="alert">{error}</p>}
+      {error && !conflict && <p className="form-error" role="alert">{error}</p>}
+      {conflict && event && <DraftRecovery
+        baseline={eventDraft(event, eventTimeZone(event.venueId, venues.data))}
+        draft={{ ...form, startsAt: startsInput, endsAt: endsInput }}
+        load={async () => { const latest = await getEvent(community.communityId, event.eventId); return { record: latest, values: eventDraft(latest, eventTimeZone(latest.venueId, venues.data)) }; }}
+        onApply={(latest, values) => { setEvent(latest); setForm(values); setConflict(false); setError(null); }} />}
       <button type="button" className="btn" disabled={save.isPending} onClick={onClose}>Cancel</button>
       {event ? (
-        <button type="submit" form={formId} className="btn btn-primary" disabled={save.isPending || awaitingZone}>{save.isPending ? 'Saving…' : 'Save changes'}</button>
+        <button type="submit" form={formId} className="btn btn-primary" disabled={save.isPending || awaitingZone || conflict}>{save.isPending ? 'Saving…' : 'Save changes'}</button>
       ) : <>
-        <button type="submit" form={formId} className="btn" disabled={save.isPending || awaitingZone}>{save.isPending && !save.variables?.publish ? 'Saving draft…' : 'Save draft'}</button>
-        <button type="button" className="btn btn-primary" disabled={save.isPending || awaitingZone} onClick={(e) => void submit(e, true)}><Icon name="send" /> {save.isPending && save.variables?.publish ? 'Publishing…' : 'Review and publish'}</button>
+        <button type="submit" form={formId} className="btn" disabled={save.isPending || awaitingZone || conflict}>{save.isPending && !save.variables?.publish ? 'Saving draft…' : 'Save draft'}</button>
+        <button type="button" className="btn btn-primary" disabled={save.isPending || awaitingZone || conflict} onClick={(e) => void submit(e, true)}><Icon name="send" /> {save.isPending && save.variables?.publish ? 'Publishing…' : 'Review and publish'}</button>
       </>}
     </>}>
       <form id={formId} onSubmit={(e) => void submit(e)} noValidate>
-        <fieldset className="form" disabled={save.isPending}>
+        <fieldset className="form" disabled={save.isPending || conflict}>
         <label className="full">Event name
           <input value={form.name} onChange={(e) => set('name', e.target.value)} maxLength={250} required autoFocus placeholder="e.g. Pune Founders Mixer" />
         </label>

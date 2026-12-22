@@ -27,7 +27,7 @@ export function Badge({ value, toneOverride }: { value: string; toneOverride?: s
 export function statusLabel(value: string) {
   if (value === 'HIDDEN') return 'Suspended';
   if (value === 'TRIAGED') return 'Reviewed';
-  if (value === 'ACTIONED') return 'Action taken';
+  if (value === 'ACTIONED') return 'Closed: action recorded';
   const words = value.replaceAll('_', ' ').toLowerCase();
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
@@ -149,6 +149,8 @@ export function ActionMenu({ label = 'More actions', children }: { label?: strin
 
 const adminErrorCopy: Record<string, string> = {
   PRIVACY_COMPLETION_EVIDENCE_REQUIRED: 'Complete the required work and record its evidence before closing this request.',
+  RESOURCE_VERSION_CONFLICT: 'Someone updated this record. Load the latest version and review your changes before saving.',
+  IF_MATCH_REQUIRED: 'Load the latest version before saving.',
   REPORT_WORKFLOW_CONFLICT: 'This case has changed. Refresh it before assigning or escalating it.',
   REPORT_ASSIGNED_TO_ANOTHER_ADMIN: 'This case is assigned to another administrator. Ask them to release it or use the escalation workflow.',
   ADMIN_REASON_REQUIRED: 'Enter a reason before saving this decision.',
@@ -189,9 +191,16 @@ export function personalDataRequestLabel(type: string) {
   return labels[type] ?? statusLabel(type);
 }
 
-/** Timestamp captured once per mount, so render stays pure. */
+/** Refresh time-based statuses while a screen remains open. */
 export function useNow() {
-  const [now] = useState(Date.now);
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const update = () => setNow(Date.now());
+    const timer = window.setInterval(update, 30_000);
+    const visible = () => { if (document.visibilityState === 'visible') update(); };
+    document.addEventListener('visibilitychange', visible);
+    return () => { window.clearInterval(timer); document.removeEventListener('visibilitychange', visible); };
+  }, []);
   return now;
 }
 

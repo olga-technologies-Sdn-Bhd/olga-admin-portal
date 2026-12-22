@@ -56,7 +56,7 @@ export function ManageAdmins() {
         undefined, { ifMatch: row.etag, idempotencyKey: attempt.key });
     },
     onSuccess: async (_, { company }) => {
-      toast('success', 'Community access revoked.');
+      toast('success', 'Company access revoked.');
       await queryClient.invalidateQueries({ queryKey: ['admin-grants', company] });
     },
     onError: (error) => toast('error', provisioningError(error)),
