@@ -323,17 +323,17 @@ export function PrivacyDetails() {
   const community = useCommunity();
   const { hasPermission } = useAdminContext();
   const { id = '' } = useParams();
-  const query = useQuery({ queryKey: ['privacy', community.communityId, id], queryFn: () => getPrivacyRequest(community.communityId, id) });
+  const query = useQuery({ queryKey: ['privacy', community.communityId, id], queryFn: () => getPrivacyRequest(community.communityId, id), refetchInterval: 30_000 });
   const value = query.data;
   if (!value) return <Missing loading={query.isLoading} error={query.error} label="Privacy request" />;
   const actions: WorkflowAction[] = [];
   if (value.requestType !== 'EXPORT' && value.status === 'OPEN') actions.push({ label: 'Identity verified', description: 'Confirm that you verified the requester’s identity.',
     run: () => setPrivacyRequestStatus(community.communityId, id, 'VERIFIED', value.etag) });
-  if (value.requestType !== 'EXPORT' && value.status === 'VERIFIED') actions.push({ label: 'Start processing', description: 'Mark the verified request as in progress.',
+  if (!['DELETE', 'EXPORT'].includes(value.requestType) && value.status === 'VERIFIED') actions.push({ label: 'Start processing', description: 'Mark the verified request as in progress.',
     run: () => setPrivacyRequestStatus(community.communityId, id, 'PROCESSING', value.etag) });
-  if (value.canComplete) actions.push({ label: 'Close completed request', description: 'Close the request now that the required work has completion evidence.', reasonRequired: true,
+  if (value.requestType !== 'DELETE' && value.canComplete) actions.push({ label: 'Close completed request', description: 'Close the request now that the required work has completion evidence.', reasonRequired: true,
     run: (reason) => setPrivacyRequestStatus(community.communityId, id, 'COMPLETED', value.etag, reason) });
-  if (value.status !== 'COMPLETED' && value.status !== 'REJECTED') actions.push({ label: 'Reject request', description: 'Close this request without fulfilling it.', danger: true, reasonRequired: true,
+  if (value.status !== 'COMPLETED' && value.status !== 'REJECTED' && !(value.requestType === 'DELETE' && ['VERIFIED', 'PROCESSING'].includes(value.status))) actions.push({ label: 'Reject request', description: 'Close this request without fulfilling it.', danger: true, reasonRequired: true,
     run: (reason) => setPrivacyRequestStatus(community.communityId, id, 'REJECTED', value.etag, reason) });
   return <><PageHeader title={personalDataRequestLabel(value.requestType)} actions={<div className="row-actions">
     {back(communityUrl(community.communityId, 'privacy'), 'Back to personal data requests')}
@@ -341,7 +341,7 @@ export function PrivacyDetails() {
   </div>} />
     <section className="card pad detail-page"><div className="detail-grid">
       <div><span>Member</span><strong>{value.memberDisplayName || 'Member name unavailable'}</strong><span className="sub">Member ID {value.memberId}</span></div>
-      <div><span>Status</span><Badge value={value.status} /></div><div><span>Request ID</span><code>{value.privacyRequestId}</code></div>
+      <div><span>Status</span><Badge value={value.displayStatus ?? value.status} toneOverride={value.needsAttention ? 'bad' : undefined} /></div><div><span>Request ID</span><code>{value.privacyRequestId}</code></div>
       <div><span>Received</span><strong>{fmtDate(value.createdAt)}</strong></div>
       <div><span>Due</span><strong>{fmtDate(value.dueAt)}</strong></div><div><span>Completed</span><strong>{fmtDate(value.completedAt)}</strong></div>
     </div>
@@ -350,7 +350,18 @@ export function PrivacyDetails() {
         : value.status === 'COMPLETED' ? 'This legacy request was closed without a self-service generation record.'
           : value.status === 'REJECTED' ? 'This request was rejected.'
             : 'The member downloads their own copy from their signed-in account. This request closes automatically when the export is generated.'}</p>}
-      {value.status === 'PROCESSING' && value.requestType !== 'EXPORT' && !value.canComplete &&
+      {value.requestType === 'DELETE' && value.status === 'PROCESSING' && <p>{value.needsAttention
+        ? 'Cleanup needs intervention. Review the failed task below; completed work is preserved and retries continue automatically.'
+        : 'Deletion is running automatically. No manual completion is needed.'}</p>}
+      {!!value.tasks?.length && <details open={value.needsAttention}><summary>Cleanup progress</summary>
+        <div className="table-wrap"><table><thead><tr><th>Area</th><th>Status</th><th>Attempts</th><th>Next action</th></tr></thead>
+          <tbody>{value.tasks.map(task => <tr key={`${task.domainCode}:${task.actionType}`}>
+            <td>{task.domainCode}</td><td>{task.status}</td><td>{task.attemptCount}</td><td>
+              {task.lastErrorCode === 'PRIVACY_ANALYTICS_MAPPING_REQUIRED' ? 'Verify this member’s legacy analytics attribution.' : task.lastErrorCode ? 'Check worker permissions, storage access, or schema for this area.' : task.completedAt ? `Completed ${fmtDate(task.completedAt)}` : 'Automatic cleanup pending'}
+              {task.lastErrorCode && <span className="sub">{task.lastErrorCode}</span>}
+              {task.nextAttemptAt && <span className="sub">Retry {fmtDate(task.nextAttemptAt)}</span>}
+            </td></tr>)}</tbody></table></div></details>}
+      {value.status === 'PROCESSING' && !['DELETE', 'EXPORT'].includes(value.requestType) && !value.canComplete &&
         <p>This request stays open until its required tasks have completion evidence.</p>}
     </section></>;
 }

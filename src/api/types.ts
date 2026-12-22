@@ -201,6 +201,11 @@ export interface ModerationReport extends Versioned {
 export type PrivacyStatus = 'OPEN' | 'VERIFIED' | 'PROCESSING' | 'COMPLETED' | 'REJECTED';
 
 export interface PrivacyRequest extends Versioned {
+  needsAttention?: boolean;
+  attentionRequiredAt?: string | null;
+  displayStatus?: string | null;
+  tasks?: { domainCode: string; actionType: string; status: string; attemptCount: number;
+    evidenceCode: string | null; lastErrorCode: string | null; completedAt: string | null; nextAttemptAt: string | null }[];
   canComplete?: boolean;
   exportGeneratedAt?: string | null;
   privacyRequestId: string;
