@@ -238,3 +238,5 @@ The `build-test-deploy` workflow runs linting, type checking, tests, and a build
 - **`main`** is production. It changes only through PRs from `develop`.
 - **`develop`** is the integration branch for manual dev deployments.
 - Branch features off `develop` as `feature/<name>` and open PRs back into `develop`.
+
+Member authentication is separate from this portal: Core/NLP mobile routes use revocable member sessions; this portal continues using its workforce Entra API token and admin policies. Deploy database migration `024_member_sessions.sql` before the matching backend release. Admin database writes now attribute `updated_by` to the resolved admin principal. See `Olga.Infrastructure/docs/MEMBER_SESSIONS.md` for release ordering.
