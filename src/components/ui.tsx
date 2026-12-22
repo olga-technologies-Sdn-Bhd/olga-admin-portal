@@ -27,7 +27,7 @@ export function Badge({ value, toneOverride }: { value: string; toneOverride?: s
 export function statusLabel(value: string) {
   if (value === 'HIDDEN') return 'Suspended';
   if (value === 'TRIAGED') return 'Reviewed';
-  if (value === 'ACTIONED') return 'Action taken';
+  if (value === 'ACTIONED') return 'Closed: action recorded';
   const words = value.replaceAll('_', ' ').toLowerCase();
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
@@ -189,9 +189,16 @@ export function personalDataRequestLabel(type: string) {
   return labels[type] ?? statusLabel(type);
 }
 
-/** Timestamp captured once per mount, so render stays pure. */
+/** Refresh time-based statuses while a screen remains open. */
 export function useNow() {
-  const [now] = useState(Date.now);
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const update = () => setNow(Date.now());
+    const timer = window.setInterval(update, 30_000);
+    const visible = () => { if (document.visibilityState === 'visible') update(); };
+    document.addEventListener('visibilitychange', visible);
+    return () => { window.clearInterval(timer); document.removeEventListener('visibilitychange', visible); };
+  }, []);
   return now;
 }
 

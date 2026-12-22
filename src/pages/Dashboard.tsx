@@ -10,10 +10,10 @@ export function Dashboard() {
   const community = useCommunity();
   const { hasPermission } = useAdminContext();
   const base = (path: string) => communityUrl(community.communityId, path);
-  const stats = useQuery({ queryKey: ['stats', community.communityId], queryFn: () => getDashboardStats(community.communityId) });
+  const stats = useQuery({ queryKey: ['stats', community.communityId], queryFn: () => getDashboardStats(community.communityId), refetchInterval: 30_000 });
   const canReadEvents = hasPermission('EVENT_READ');
   const canManageEvents = canReadEvents && hasPermission('EVENT_MANAGE');
-  const events = useQuery({ queryKey: ['events', community.communityId], queryFn: () => getEvents(community.communityId), enabled: canReadEvents });
+  const events = useQuery({ queryKey: ['events', community.communityId], queryFn: () => getEvents(community.communityId), enabled: canReadEvents, refetchInterval: 30_000 });
   const venues = useQuery({ queryKey: ['venues', community.communityId], queryFn: () => getVenues(community.communityId), enabled: canReadEvents && hasPermission('VENUE_READ') });
   const now = useNow();
   const upcoming = (events.data ?? [])

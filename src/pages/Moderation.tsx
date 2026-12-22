@@ -20,6 +20,7 @@ export function Moderation() {
     queryFn: ({ pageParam }) => pageReports(community.communityId, filter, pageParam),
     initialPageParam: null as string | null,
     getNextPageParam: (page) => page.nextCursor,
+    refetchInterval: 30_000,
   });
   const refresh = () => ['reports', 'stats', 'members'].forEach((k) => qc.invalidateQueries({ queryKey: [k, community.communityId] }));
   const update = useMutation({
@@ -36,7 +37,7 @@ export function Moderation() {
   });
 
   const markActioned = async (r: ModerationReport) => {
-    const ok = await confirm({ title: 'Close case with action recorded?', message: `Describe the action already taken about ${name(r)}. This closes the case. To suspend a profile, go to People.`, confirmLabel: 'Record and close' });
+    const ok = await confirm({ title: 'Record completed action and close case?', message: `Describe the action already taken about ${name(r)}. This closes the case. To suspend a profile, go to People.`, confirmLabel: 'Record completed action' });
     if (ok) update.mutate({ r, s: 'ACTIONED', reason: ok });
   };
   const close = async (r: ModerationReport) => {
@@ -46,7 +47,7 @@ export function Moderation() {
 
   return (
     <>
-      <PageHeader title="Safety & moderation" subtitle="Investigate reports about member behavior and flagged content." />
+      <PageHeader title="Safety & moderation" subtitle="Review reports, take any required action on the person’s profile, then record the outcome. Closing a case does not suspend the person." />
       <section className="card">
         <div className="toolbar">
           <div className="tabs" role="group" aria-label="Filter safety cases">
@@ -79,10 +80,11 @@ export function Moderation() {
                       <td><Badge value={r.status} /></td>
                       <td>
                         <div className="row-actions">
+                          {r.subjectMemberId && hasPermission('MEMBER_READ') && <Link className="btn btn-sm" to={communityUrl(community.communityId, `members/${encodeURIComponent(r.subjectMemberId)}`)}>{hasPermission('MEMBER_MANAGE') ? 'Review / suspend profile' : 'View profile'}</Link>}
                           {mayAct && r.status === 'OPEN' && <button className="btn btn-sm" disabled={pending} onClick={() => update.mutate({ r, s: 'TRIAGED' })}>{pending ? 'Updating…' : 'Mark reviewed'}</button>}
-                          {mayAct && r.status === 'TRIAGED' && <button className="btn btn-sm" disabled={pending} onClick={() => void markActioned(r)}>{pending ? 'Updating…' : 'Record and close'}</button>}
+                          {mayAct && r.status === 'TRIAGED' && <button className="btn btn-sm" disabled={pending} onClick={() => void markActioned(r)}>{pending ? 'Updating…' : 'Record completed action'}</button>}
                           {mayAct && open && <ActionMenu label={`More actions for ${name(r)}`}>
-                            {r.status === 'OPEN' && <button className="btn btn-sm" disabled={pending} onClick={() => void markActioned(r)}>Record and close</button>}
+                            {r.status === 'OPEN' && <button className="btn btn-sm" disabled={pending} onClick={() => void markActioned(r)}>Record completed action</button>}
                             <button className="btn btn-sm" disabled={pending} onClick={() => void close(r)}>Close without action</button>
                           </ActionMenu>}
                         </div>

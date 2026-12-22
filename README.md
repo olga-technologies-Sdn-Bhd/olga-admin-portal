@@ -239,4 +239,10 @@ The `build-test-deploy` workflow runs linting, type checking, tests, and a build
 - **`develop`** is the integration branch for manual dev deployments.
 - Branch features off `develop` as `feature/<name>` and open PRs back into `develop`.
 
-Member authentication is separate from this portal: Core/NLP mobile routes use revocable member sessions; this portal continues using its workforce Entra API token and admin policies. Deploy database migration `024_member_sessions.sql` before the matching backend release. Admin database writes now attribute `updated_by` to the resolved admin principal. See `Olga.Infrastructure/docs/MEMBER_SESSIONS.md` for release ordering.
+Member authentication is separate from this portal: Core/NLP mobile routes use revocable member sessions; this portal continues using its workforce Entra API token and admin policies. Deploy database migration `024_member_sessions.sql` before the matching backend release. Admin database writes now attribute `updated_by` to the resolved admin principal. See `Olga.Infrastructure/docs/CORE_CHAT_INFRASTRUCTURE.md` for release ordering.
+
+## Operational screens
+
+Live sessions refresh every 15 seconds. Dashboard and moderation queries refresh every 30 seconds while their screens are active; personal-data queues already poll at 30 seconds. Time-based indicators update every 30 seconds and when the browser tab becomes visible. Manual refresh remains available for live sessions.
+
+Moderation uses **Record completed action** to document enforcement already performed and close a case. This does not suspend a profile. Use **Review / suspend profile** first when enforcement is needed; profile access and changes remain permission-controlled.

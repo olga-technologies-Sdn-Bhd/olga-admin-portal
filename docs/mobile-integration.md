@@ -4,7 +4,7 @@ This guide describes the Core API contract from merge commit `4a24d76` and the m
 
 ## API conventions
 
-- Existing MVP member routes use `X-Member-Id` as a member selector. The venue photo endpoint has its own authentication requirement below. JSON properties use `snake_case`. Core can omit null fields, so decode optional fields accordingly.
+- Member routes require the opaque bearer session issued by Core after verified sign-in. Core and NLP validate the same session database. Missing, expired, or revoked sessions return 401; `X-Member-Id` is ignored. Admin routes use separate workforce Entra tokens, scopes, roles, and database access checks. JSON properties use `snake_case`; decode omitted null fields as optional.
 - Send an `Idempotency-Key` on writes. Reuse the same key when retrying the same action and payload. Generate a fresh key for a new action.
 - When a route requires `If-Match`, send the resource's quoted ETag as returned by Core. On HTTP 412, reload the resource and let the member review the new state before retrying. HTTP 428 signals a missing precondition.
 - Parse timestamps with their supplied offset and format them for the member's locale.
@@ -26,7 +26,7 @@ Use **Venues** in member-facing copy.
 ### Venue photos
 
 - Fetch the photo by URL-encoding the `venue_id` as a path segment. For custom venues with no ID, use the existing placeholder.
-- Outside development, send a bearer token accepted by Core with a signed `member_id` claim. The current mobile OTP flow does not issue that token, so production mobile photo display depends on member authentication being available. In an environment running as `Development` with `Mvp__AllowInsecureMemberHeader=true`, the API accepts `X-Member-Id` for development testing when no Authorization header is sent.
+- Send the Core-issued opaque member bearer session for venue photos in every environment. It is the same credential used for other member API requests; workforce admin tokens are a separate boundary.
 - HTTP 200 returns the approved WebP derivative with an `ETag` and `Cache-Control: private, no-store`. Use the authenticated API request to render the image in memory and avoid persistent or shared caching.
 - HTTP 404 means the photo is unavailable. Use a placeholder for venues without an approved photo and for retired or out-of-scope venues. Handle HTTP 401 as an authentication failure. An existing approved photo stays visible while a replacement waits for approval.
 

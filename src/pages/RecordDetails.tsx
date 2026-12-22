@@ -271,7 +271,7 @@ export function ModerationDetails() {
   const community = useCommunity();
   const { hasPermission, context } = useAdminContext();
   const { id = '' } = useParams();
-  const query = useQuery({ queryKey: ['reports', community.communityId, id], queryFn: () => getModerationReport(community.communityId, id) });
+  const query = useQuery({ queryKey: ['reports', community.communityId, id], queryFn: () => getModerationReport(community.communityId, id), refetchInterval: 30_000 });
   const value = query.data;
   if (!value) return <Missing loading={query.isLoading} error={query.error} label="Report" />;
   const actions: WorkflowAction[] = [];
@@ -301,12 +301,13 @@ export function ModerationDetails() {
     run: () => setReportStatus(community.communityId, id, 'TRIAGED', value.etag),
   });
   if (mayDecide && open) actions.push(
-    { label: 'Record and close', description: 'Describe the action already taken. This closes the case; it does not suspend the member.', reasonRequired: true,
+    { label: 'Record completed action', description: 'Describe the action already taken, then close this case. To suspend the person, use Review / suspend profile first.', reasonRequired: true,
       run: (reason) => setReportStatus(community.communityId, id, 'ACTIONED', value.etag, reason) },
     { label: 'Close without action', description: 'Remove this report from the active queue.', danger: true, reasonRequired: true,
       run: (reason) => setReportStatus(community.communityId, id, 'CLOSED', value.etag, reason) });
   return <><PageHeader title={value.subjectDisplayName || 'Moderation report'} actions={<div className="row-actions">
     {back(communityUrl(community.communityId, 'moderation'), 'Back to safety & moderation')}
+    {value.subjectMemberId && hasPermission('MEMBER_READ') && <Link className="btn" to={communityUrl(community.communityId, `members/${encodeURIComponent(value.subjectMemberId)}`)}>{hasPermission('MEMBER_MANAGE') ? 'Review / suspend profile' : 'View profile'}</Link>}
     {hasPermission('MODERATION_MANAGE') && <DetailActions resource="reports" actions={actions} />}
   </div>} />
     <section className="card pad detail-page"><div className="detail-grid">
