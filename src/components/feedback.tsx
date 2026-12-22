@@ -29,7 +29,7 @@ export const useToast = () => useContext(ToastContext);
 
 // ---------- Confirm dialog ----------
 
-interface ConfirmOptions { title: string; message: string; confirmLabel?: string; cancelLabel?: string; danger?: boolean; details?: ReactNode }
+interface ConfirmOptions { title: string; message: string; confirmLabel?: string; cancelLabel?: string; danger?: boolean; details?: ReactNode; initialReason?: string }
 type Pending = ConfirmOptions & { withReason?: boolean; resolve: (ok: boolean, reason: string) => void };
 const ConfirmContext = createContext<(o: ConfirmOptions) => Promise<boolean>>(async () => false);
 const ReasonConfirmContext = createContext<(o: ConfirmOptions) => Promise<string | null>>(async () => null);
@@ -48,7 +48,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
   }, []);
   const confirmReason = useCallback((options: ConfirmOptions) => {
     if (pendingRef.current) return Promise.resolve(null);
-    setReason('');
+    setReason(options.initialReason ?? '');
     return new Promise<string | null>((resolve) => {
       const next = { ...options, withReason: true, resolve: (ok: boolean, value: string) => resolve(ok ? value : null) };
       pendingRef.current = next;

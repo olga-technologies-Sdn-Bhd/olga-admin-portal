@@ -149,6 +149,8 @@ export function ActionMenu({ label = 'More actions', children }: { label?: strin
 
 const adminErrorCopy: Record<string, string> = {
   PRIVACY_COMPLETION_EVIDENCE_REQUIRED: 'Complete the required work and record its evidence before closing this request.',
+  RESOURCE_VERSION_CONFLICT: 'Someone updated this record. Load the latest version and review your changes before saving.',
+  IF_MATCH_REQUIRED: 'Load the latest version before saving.',
   REPORT_WORKFLOW_CONFLICT: 'This case has changed. Refresh it before assigning or escalating it.',
   REPORT_ASSIGNED_TO_ANOTHER_ADMIN: 'This case is assigned to another administrator. Ask them to release it or use the escalation workflow.',
   ADMIN_REASON_REQUIRED: 'Enter a reason before saving this decision.',

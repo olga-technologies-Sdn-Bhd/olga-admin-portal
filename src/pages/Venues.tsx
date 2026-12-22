@@ -2,6 +2,7 @@ import { useId, useRef, useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
 import { createVenue, createVenuePackage, getVenuePackages, getVenues, updateVenue, updateVenuePackage } from '../api/admin';
+import { DraftRecovery, isVersionConflict } from '../components/DraftRecovery';
 import { mocksEnabled } from '../api/client';
 import { useAdminContext, useCommunity } from '../admin/adminContextState';
 import type { Venue, VenueAvailability, VenuePackage } from '../api/types';
@@ -101,6 +102,9 @@ function VenueProfile({ venue, close }: { venue: Venue; close: () => void }) {
   </Modal>;
 }
 
+function packageDraft(value: VenuePackage) {
+  return { venueId: value.venueId, name: value.name, description: value.description ?? '', price: (value.priceMinor / 100).toFixed(2), currency: value.currency, minGuests: String(value.minGuests), maxGuests: String(value.maxGuests) };
+}
 function VenuePackages({ venues }: { venues: Venue[] }) {
   const formId = useId();
   const community = useCommunity();
@@ -111,6 +115,7 @@ function VenuePackages({ venues }: { venues: Venue[] }) {
   const confirm = useConfirm();
   const packages = useQuery({ queryKey: ['venue-packages', community.communityId], queryFn: () => getVenuePackages(community.communityId) });
   const [open, setOpen] = useState(false);
+  const [packageConflict, setPackageConflict] = useState(false);
   const [editing, setEditing] = useState<VenuePackage | null>(null);
   const [status, setStatus] = useState<VenueFilter>('ACTIVE');
   const emptyForm = { venueId: '', name: '', description: '', price: '', currency: 'MYR', minGuests: '1', maxGuests: '20' };
@@ -120,6 +125,7 @@ function VenuePackages({ venues }: { venues: Venue[] }) {
   const statusRequest = useRef({ fingerprint: '', key: '' });
   const showForm = (value: VenuePackage | null) => {
     setEditing(value);
+    setPackageConflict(false);
     setError(null);
     setForm(value ? { venueId: value.venueId, name: value.name, description: value.description ?? '', price: (value.priceMinor / 100).toFixed(2), currency: value.currency, minGuests: String(value.minGuests), maxGuests: String(value.maxGuests) } : emptyForm);
     createRequest.current = { fingerprint: '', key: crypto.randomUUID() };
@@ -133,14 +139,14 @@ function VenuePackages({ venues }: { venues: Venue[] }) {
           !Number.isInteger(input.minGuests) || !Number.isInteger(input.maxGuests) || input.minGuests < 1 || input.maxGuests > 32767 || input.maxGuests < input.minGuests) {
         throw new Error('Enter a valid price, three-letter currency, and guest range.');
       }
-      const fingerprint = JSON.stringify(input);
+      const fingerprint = JSON.stringify({ input, version: editing?.etag });
       if (createRequest.current.fingerprint !== fingerprint) createRequest.current = { fingerprint, key: crypto.randomUUID() };
       return editing
         ? updateVenuePackage(venueScope(input.venueId), editing, input, createRequest.current.key)
         : createVenuePackage(venueScope(input.venueId), input, createRequest.current.key);
     },
     onSuccess: async () => { toast('success', editing ? 'Venue package updated' : 'Venue package added'); await refresh(); setOpen(false); },
-    onError: (e) => setError(errorMessage(e)),
+    onError: (e) => { setError(errorMessage(e)); setPackageConflict(Boolean(editing) && isVersionConflict(e)); },
   });
   const changeStatus = useMutation({
     mutationFn: ({ value, status }: { value: VenuePackage; status: VenuePackage['status'] }) => {
@@ -181,11 +187,14 @@ function VenuePackages({ venues }: { venues: Venue[] }) {
       </tbody></table></div>}
     </section>
     {open && <Modal title={editing ? 'Edit venue package' : 'Add venue package'} onClose={() => setOpen(false)} closeDisabled={create.isPending} wide actions={<>
-      {error && <p className="form-error" role="alert">{error}</p>}
+      {error && !packageConflict && <p className="form-error" role="alert">{error}</p>}
+      {packageConflict && editing && <DraftRecovery baseline={packageDraft(editing)} draft={form}
+        load={async () => { const latest = (await getVenuePackages(venueScope(editing.venueId))).find(x => x.venuePackageId === editing.venuePackageId); if (!latest) throw new Error('This package is no longer available. Your draft is kept here.'); return { record: latest, values: packageDraft(latest) }; }}
+        onApply={(latest, values) => { setEditing(latest); setForm(values); setPackageConflict(false); setError(null); }} />}
       <button type="button" className="btn" disabled={create.isPending} onClick={() => setOpen(false)}>Cancel</button>
-      <button type="submit" form={formId} className="btn btn-primary" disabled={create.isPending}>{create.isPending ? 'Saving…' : editing ? 'Save package' : 'Add package'}</button>
-    </>}><form id={formId} onSubmit={(e) => { e.preventDefault(); if (create.isPending) return; setError(null); if (!form.venueId || !form.name.trim()) { setError('Venue and package name are required.'); return; } create.mutate(); }}>
-      <fieldset className="form" disabled={create.isPending}>
+      <button type="submit" form={formId} className="btn btn-primary" disabled={create.isPending || packageConflict}>{create.isPending ? 'Saving…' : editing ? 'Save package' : 'Add package'}</button>
+    </>}><form id={formId} onSubmit={(e) => { e.preventDefault(); if (create.isPending || packageConflict) return; setError(null); if (!form.venueId || !form.name.trim()) { setError('Venue and package name are required.'); return; } create.mutate(); }}>
+      <fieldset className="form" disabled={create.isPending || packageConflict}>
       <label className="full">Venue<select disabled={!!editing} value={form.venueId} onChange={(e) => setForm((x) => ({ ...x, venueId: e.target.value }))}><option value="">Select a venue</option>{venues.filter((v) => canManageVenue(v.venueId) && (v.status === 'ACTIVE' || v.venueId === editing?.venueId)).map((v) => <option key={v.venueId} value={v.venueId}>{v.name}</option>)}</select></label>
       <label className="full">Package name<input maxLength={120} value={form.name} onChange={(e) => setForm((x) => ({ ...x, name: e.target.value }))} /></label>
       <label className="full">Description<textarea maxLength={500} value={form.description} onChange={(e) => setForm((x) => ({ ...x, description: e.target.value }))} /></label>
@@ -198,13 +207,23 @@ function VenuePackages({ venues }: { venues: Venue[] }) {
   </>;
 }
 
+function venueDraft(venue: Venue) {
+  return {
+    name: venue.name, city: venue.city ?? '', region: venue.region ?? '', countryCode: venue.countryCode, timezoneId: venue.timezoneId, status: venue.status,
+    venueType: venue.details?.venueType ?? '', cuisines: venue.details?.cuisines?.join(', ') ?? '', description: venue.details?.description ?? '', venueGroup: venue.details?.venueGroup ?? '',
+    locality: venue.details?.locality ?? '', address: venue.details?.address ?? '', latitude: venue.details?.latitude?.toString() ?? '', longitude: venue.details?.longitude?.toString() ?? '', contactPhone: venue.details?.contactPhone ?? '',
+    availability: venue.availability ?? 'COMMUNITY' as VenueAvailability,
+  };
+}
 /** Also opened from the event form, which passes onCreated to select the new venue. */
-export function VenueForm({ onClose, onCreated, venue }: { onClose: () => void; onCreated?: (venue: Venue) => void; venue?: Venue }) {
+export function VenueForm({ onClose, onCreated, venue: initialVenue }: { onClose: () => void; onCreated?: (venue: Venue) => void; venue?: Venue }) {
   const formId = useId();
   const community = useCommunity();
   const qc = useQueryClient();
   const toast = useToast();
   const { context } = useAdminContext();
+  const [venue, setVenue] = useState(initialVenue);
+  const [venueConflict, setVenueConflict] = useState(false);
   const [availability, setAvailability] = useState<VenueAvailability>(venue?.availability ?? 'COMMUNITY');
   const [form, setForm] = useState({
     name: venue?.name ?? '', city: venue?.city ?? '', region: venue?.region ?? '',
@@ -232,7 +251,7 @@ export function VenueForm({ onClose, onCreated, venue }: { onClose: () => void; 
         contactPhone: form.contactPhone.trim() || null,
       },
       };
-      const fingerprint = JSON.stringify({ input, status: form.status });
+      const fingerprint = JSON.stringify({ input, status: form.status, version: venue?.etag });
       if (createRequest.current.fingerprint !== fingerprint) createRequest.current = { fingerprint, key: crypto.randomUUID() };
       return venue ? updateVenue(context.isPlatformAdmin ? venue.ownerCommunityId ?? community.communityId : community.communityId, venue, { ...input, status: form.status }, createRequest.current.key)
         : createVenue(community.communityId, input, createRequest.current.key);
@@ -243,11 +262,11 @@ export function VenueForm({ onClose, onCreated, venue }: { onClose: () => void; 
       await qc.invalidateQueries({ queryKey: ['venue-packages'] });
       if (venue) await qc.invalidateQueries({ queryKey: ['events'] });
     },
-    onError: (e) => setError(errorMessage(e)),
+    onError: (e) => { setError(errorMessage(e)); setVenueConflict(Boolean(venue) && isVersionConflict(e)); },
   });
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    if (save.isPending) return;
+    if (save.isPending || venueConflict) return;
     setError(null);
     if (!form.name.trim()) { setError('Venue name is required.'); return; }
     if (!/^[a-z]{2}$/i.test(form.countryCode.trim())) { setError('Country must be a 2-letter code, e.g. MY or GB.'); return; }
@@ -262,12 +281,15 @@ export function VenueForm({ onClose, onCreated, venue }: { onClose: () => void; 
 
   return (
     <Modal title={venue ? 'Edit venue' : 'Add a venue'} subtitle={venue ? 'The time zone cannot change while an upcoming or live event uses this venue.' : 'Enter a venue name, type, full address, country and time zone. Events use the venue’s time zone.'} onClose={onClose} closeDisabled={save.isPending} wide actions={<>
-      {error && <p className="form-error" role="alert">{error}</p>}
+      {error && !venueConflict && <p className="form-error" role="alert">{error}</p>}
+      {venueConflict && venue && <DraftRecovery baseline={venueDraft(venue)} draft={{ ...form, availability }}
+        load={async () => { const latest = (await getVenues(context.isPlatformAdmin ? venue.ownerCommunityId ?? community.communityId : community.communityId)).find(x => x.venueId === venue.venueId); if (!latest) throw new Error('This venue is no longer available. Your draft is kept here.'); return { record: latest, values: venueDraft(latest) }; }}
+        onApply={(latest, values) => { const { availability: nextAvailability, ...nextForm } = values; setVenue(latest); setForm(nextForm); setAvailability(nextAvailability); setVenueConflict(false); setError(null); }} />}
       <button type="button" className="btn" disabled={save.isPending} onClick={onClose}>Cancel</button>
-      <button type="submit" form={formId} className="btn btn-primary" disabled={save.isPending}>{save.isPending ? 'Saving…' : venue ? 'Save changes' : 'Add venue'}</button>
+      <button type="submit" form={formId} className="btn btn-primary" disabled={save.isPending || venueConflict}>{save.isPending ? 'Saving…' : venue ? 'Save changes' : 'Add venue'}</button>
     </>}>
       <form id={formId} onSubmit={submit} noValidate>
-        <fieldset className="form" disabled={save.isPending}>
+        <fieldset className="form" disabled={save.isPending || venueConflict}>
         <label className="full">Venue name
           <input value={form.name} onChange={(e) => set('name', e.target.value)} maxLength={200} required autoFocus placeholder="e.g. Nadodi" />
         </label>

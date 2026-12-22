@@ -246,3 +246,5 @@ Member authentication is separate from this portal: Core/NLP mobile routes use r
 Live sessions refresh every 15 seconds. Dashboard and moderation queries refresh every 30 seconds while their screens are active; personal-data queues already poll at 30 seconds. Time-based indicators update every 30 seconds and when the browser tab becomes visible. Manual refresh remains available for live sessions.
 
 Moderation uses **Record completed action** to document enforcement already performed and close a case. This does not suspend a profile. Use **Review / suspend profile** first when enforcement is needed; profile access and changes remain permission-controlled.
+
+Conflict recovery keeps the editor open with its unsaved draft. Load the latest record, choose a value for overlapping edits, and review the recovered form before saving. Non-overlapping server updates are preserved. Recovery never saves automatically and still sends the latest reviewed ETag. Operational reasons are retained when retrying stale workflow actions. Company refers to the organization workspace; Platform refers to global administration. API community identifiers and role names remain unchanged.

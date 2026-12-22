@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { isVersionConflict } from '../components/DraftRecovery';
 import { checkInAttendee, getAttendees, getAuditEvents, getEvent, getEventReport, getEventReportCsv, getMember, getModerationReport, getPrivacyRequest, getSciApproval, getVenues, setEventCheckInPolicy, setMemberStatus, setPrivacyRequestStatus, setReportStatus, updateReportWorkflow } from '../api/admin';
 import { ApiError, mocksEnabled } from '../api/client';
 import type { AdminEvent } from '../api/types';
@@ -202,6 +203,8 @@ function EventRecord({ id }: { id: string }) {
 type WorkflowAction = { label: string; description: string; run: (reason?: string) => Promise<unknown>; danger?: boolean; reasonRequired?: boolean };
 
 function DetailActions({ actions, resource }: { actions: WorkflowAction[]; resource: string }) {
+  const { id = '' } = useParams();
+  const reasons = useRef<Record<string, string>>({});
   const { communityId } = useCommunity();
   const queryClient = useQueryClient();
   const confirm = useConfirm();
@@ -209,7 +212,8 @@ function DetailActions({ actions, resource }: { actions: WorkflowAction[]; resou
   const toast = useToast();
   const change = useMutation({
     mutationFn: ({ action, reason }: { action: WorkflowAction; reason?: string }) => action.run(reason),
-    onSuccess: async () => {
+    onSuccess: async (_, { action }) => {
+      delete reasons.current[`${communityId}:${resource}:${id}:${action.label}`];
       toast('success', 'Status updated.');
       await Promise.all([resource, 'stats', 'audit-events'].map((key) =>
         queryClient.invalidateQueries({ queryKey: [key, communityId] })));
@@ -221,14 +225,16 @@ function DetailActions({ actions, resource }: { actions: WorkflowAction[]; resou
     },
   });
   async function review(action: WorkflowAction) {
-    const options = { title: `${action.label}?`, message: action.description, confirmLabel: action.label, danger: action.danger };
+    const reasonKey = `${communityId}:${resource}:${id}:${action.label}`;
+    const options = { title: `${action.label}?`, message: action.description, confirmLabel: action.label, danger: action.danger, initialReason: reasons.current[reasonKey] };
     if (action.reasonRequired) {
       const reason = await confirmReason(options);
-      if (reason) change.mutate({ action, reason });
+      if (reason) { reasons.current[reasonKey] = reason; change.mutate({ action, reason }); }
     } else if (await confirm(options)) change.mutate({ action });
   }
   return <>{actions.map((action) => <button type="button" key={action.label} className={`btn${action.danger ? ' btn-danger' : ''}`}
-    disabled={change.isPending} onClick={() => void review(action)}>{change.isPending && change.variables?.action.label === action.label ? 'Saving…' : action.label}</button>)}</>;
+    disabled={change.isPending} onClick={() => void review(action)}>{change.isPending && change.variables?.action.label === action.label ? 'Saving…' : action.label}</button>)}
+    {isVersionConflict(change.error) && <span role="alert">This record changed. Your reason is kept; review the latest details and choose the action again.</span>}</>;
 }
 
 export function MemberDetails() {

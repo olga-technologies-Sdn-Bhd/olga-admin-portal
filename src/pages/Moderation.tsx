@@ -37,11 +37,11 @@ export function Moderation() {
   });
 
   const markActioned = async (r: ModerationReport) => {
-    const ok = await confirm({ title: 'Record completed action and close case?', message: `Describe the action already taken about ${name(r)}. This closes the case. To suspend a profile, go to People.`, confirmLabel: 'Record completed action' });
+    const ok = await confirm({ title: 'Record completed action and close case?', message: `Describe the action already taken about ${name(r)}. This closes the case. To suspend a profile, go to People.`, confirmLabel: 'Record completed action', initialReason: update.variables?.r.reportId === r.reportId && update.variables.s === 'ACTIONED' ? update.variables.reason : undefined });
     if (ok) update.mutate({ r, s: 'ACTIONED', reason: ok });
   };
   const close = async (r: ModerationReport) => {
-    const ok = await confirm({ title: 'Close without action?', message: `The report on ${name(r)} will be closed and no action taken.`, confirmLabel: 'Close report' });
+    const ok = await confirm({ title: 'Close without action?', message: `The report on ${name(r)} will be closed and no action taken.`, confirmLabel: 'Close report', initialReason: update.variables?.r.reportId === r.reportId && update.variables.s === 'CLOSED' ? update.variables.reason : undefined });
     if (ok) update.mutate({ r, s: 'CLOSED', reason: ok });
   };
 
