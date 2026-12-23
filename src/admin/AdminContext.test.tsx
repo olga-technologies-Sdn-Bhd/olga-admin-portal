@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AdminContext } from '../api/types';
 import { Layout } from '../components/Layout';
 import { setConfigForTests } from '../config';
-import { AdminContextGate, CommunityBoundary, EntryRoute } from './AdminContext';
+import { AdminContextGate, CommunityBoundary, EntryRoute, PlatformBoundary } from './AdminContext';
 import { useAdminContext } from './adminContextState';
 
 let adminContext: AdminContext;
@@ -24,6 +24,9 @@ function renderRoutes(path = '/') {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const result = render(<QueryClientProvider client={client}><MemoryRouter initialEntries={[path]}><AdminContextGate><Routes>
     <Route index element={<EntryRoute />} />
+    <Route element={<PlatformBoundary requireSci={false} />}>
+      <Route path="platform/errors" element={<Location />} />
+    </Route>
     <Route path="communities/:communityId" element={<CommunityBoundary />}>
       <Route path="overview" element={<><Location /><SwitchToAcme /></>} />
       <Route path="settings" element={<Location />} />
@@ -43,6 +46,18 @@ describe('admin company context', () => {
   beforeEach(() => {
     setConfigForTests({ useMocks: true });
     adminContext = { actorId: 'adm_1', displayName: 'Admin', isPlatformAdmin: false, roles: ['Olga.CommunityAdmin'], permissions: ['COMMUNITY_READ', 'STATS_READ'], communities: [community('olga', 'OLGA')] };
+  });
+
+  it('denies a direct Error Monitor link to community admins', async () => {
+    renderRoutes('/platform/errors');
+    expect(await screen.findByText('Access denied')).toBeInTheDocument();
+    expect(screen.queryByText('/platform/errors')).not.toBeInTheDocument();
+  });
+
+  it('allows platform admins to monitor errors independently of SCI permissions', async () => {
+    adminContext = { ...adminContext, isPlatformAdmin: true, roles: ['Olga.PlatformAdmin'] };
+    renderRoutes('/platform/errors');
+    expect(await screen.findByText('/platform/errors')).toBeInTheDocument();
   });
 
   it('automatically enters the only active company', async () => {

@@ -82,9 +82,9 @@ function AccessDenied({ message, showHome }: { message: string; showHome?: boole
   return <div className="center-screen"><section className="card auth-card"><h1>Access denied</h1><p className="muted">{message}</p>{showHome && <Link className="btn" to="/">Back to portal</Link>}</section></div>;
 }
 
-export function PlatformBoundary() {
+export function PlatformBoundary({ requireSci = true }: { requireSci?: boolean }) {
   const { context, hasPermission } = useAdminContext();
-  return context.isPlatformAdmin && hasPermission('SCI_ADMIN') ? <ConfirmProvider key="platform"><Outlet /></ConfirmProvider> : <AccessDenied message="Only platform administrators can open this section." showHome />;
+  return context.isPlatformAdmin && (!requireSci || hasPermission('SCI_ADMIN')) ? <ConfirmProvider key="platform"><Outlet /></ConfirmProvider> : <AccessDenied message="Only platform administrators can open this section." showHome />;
 }
 
 export function PermissionBoundary({ permission, children }: { permission: string; children: ReactNode }) {

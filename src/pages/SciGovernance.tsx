@@ -66,7 +66,7 @@ export function SciGovernance() {
   const qc = useQueryClient();
   const toast = useToast();
   const confirm = useConfirm();
-  const overview = useQuery({ queryKey: ['sci-overview'], queryFn: getSciOverview });
+  const overview = useQuery({ queryKey: ['sci-overview'], queryFn: getSciOverview, refetchInterval: 30000 });
   const configuration = useQuery({ queryKey: ['sci-configuration'], queryFn: getSciConfiguration });
   const approvals = useInfiniteQuery({
     queryKey: ['sci-approvals'],
@@ -184,6 +184,13 @@ export function SciGovernance() {
       <StatCard label="SCI members" value={overview.data.memberStateCount} icon="users" />
       <StatCard label="Ready" value={overview.data.readyCount} icon="check" tone="ok" />
       <StatCard label="Recalculating" value={overview.data.recalculatingCount} icon="activity" tone="info" />
+      <StatCard label="SCI from estimated matches" value={overview.data.estimatedContributionCount ?? '—'} icon="users" />
+      <StatCard label="SCI from confirmed matches" value={overview.data.confirmedContributionCount ?? '—'} icon="users" />
+      <StatCard label="Membership mismatches" value={overview.data.membershipMismatchCount ?? '—'} icon="flag" tone={overview.data.membershipMismatchCount ? 'bad' : 'neutral'} />
+      <StatCard label="Queued or running" value={overview.data.pendingScoringJobCount ?? '—'} icon="activity" />
+      <StatCard label="Awaiting publication" value={overview.data.awaitingPublicationCount ?? '—'} icon="activity" />
+      <StatCard label="Skipped candidates (24h)" value={overview.data.skippedCandidateCount ?? '—'} icon="flag" />
+      <StatCard label="Recalculating over 10 min" value={overview.data.stalledProjectionCount ?? '—'} icon="flag" tone={overview.data.stalledProjectionCount ? 'bad' : 'neutral'} />
       <StatCard label="Failed scoring jobs" value={overview.data.failedScoringJobCount} icon="flag" tone={overview.data.failedScoringJobCount ? 'bad' : 'neutral'} />
     </div>}
     {config && <section className="card pad detail-page"><h2>Current scoring settings</h2>
