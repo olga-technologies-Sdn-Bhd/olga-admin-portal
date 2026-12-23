@@ -326,6 +326,11 @@ export function ModerationDetails() {
     </div></section></>;
 }
 
+const deletionGuidance: Record<string, string> = {
+  PRIVACY_ENTRA_MAPPING_REQUIRED: 'Verify the original Entra account link or obtain evidence that the account was removed. A missing local profile does not confirm deletion.',
+  PRIVACY_ANALYTICS_MAPPING_REQUIRED: 'Verify legacy analytics aliases or confirm that this member has no attributed events.',
+};
+
 export function PrivacyDetails() {
   const community = useCommunity();
   const { hasPermission } = useAdminContext();
@@ -364,7 +369,7 @@ export function PrivacyDetails() {
         <div className="table-wrap"><table><thead><tr><th>Area</th><th>Status</th><th>Attempts</th><th>Next action</th></tr></thead>
           <tbody>{value.tasks.map(task => <tr key={`${task.domainCode}:${task.actionType}`}>
             <td>{task.domainCode}</td><td>{task.status}</td><td>{task.attemptCount}</td><td>
-              {task.lastErrorCode === 'PRIVACY_ANALYTICS_MAPPING_REQUIRED' ? 'Verify this member’s legacy analytics attribution.' : task.lastErrorCode ? 'Check worker permissions, storage access, or schema for this area.' : task.completedAt ? `Completed ${fmtDate(task.completedAt)}` : 'Automatic cleanup pending'}
+              {task.lastErrorCode ? (deletionGuidance[task.lastErrorCode] ?? 'Check worker permissions, storage access, or schema for this area.') : task.completedAt ? `Completed ${fmtDate(task.completedAt)}` : 'Automatic cleanup pending'}
               {task.lastErrorCode && <span className="sub">{task.lastErrorCode}</span>}
               {task.nextAttemptAt && <span className="sub">Retry {fmtDate(task.nextAttemptAt)}</span>}
             </td></tr>)}</tbody></table></div></details>}

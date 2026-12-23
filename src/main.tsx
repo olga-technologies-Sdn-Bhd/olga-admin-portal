@@ -23,6 +23,7 @@ const Venues = page(() => import('./pages/Venues'), 'Venues');
 const Moderation = page(() => import('./pages/Moderation'), 'Moderation');
 const Privacy = page(() => import('./pages/Privacy'), 'Privacy');
 const Audit = page(() => import('./pages/Audit'), 'Audit');
+const ErrorMonitor = page(() => import('./pages/ErrorMonitor'), 'ErrorMonitor');
 const Settings = page(() => import('./pages/Settings'), 'Settings');
 const SciGovernance = page(() => import('./pages/SciGovernance'), 'SciGovernance');
 const ManageAdmins = page(() => import('./pages/ManageAdmins'), 'ManageAdmins');
@@ -109,6 +110,11 @@ async function bootstrap() {
                         <Route path="manage-admins" element={<PermissionBoundary permission="ADMIN_PROVISION">
                           <ConfirmProvider><ManageAdmins /></ConfirmProvider>
                         </PermissionBoundary>} />
+                      </Route>
+                      <Route element={<PlatformBoundary requireSci={false} />}>
+                        <Route element={<Layout />}>
+                          <Route path="platform/errors" element={<ErrorMonitor />} />
+                        </Route>
                       </Route>
                       <Route path="platform" element={<PlatformBoundary />}>
                         <Route element={<Layout />}>

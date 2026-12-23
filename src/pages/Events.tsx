@@ -56,6 +56,7 @@ export function Events() {
 
   const refresh = () => {
     void qc.invalidateQueries({ queryKey: ['events', community.communityId] });
+    void qc.invalidateQueries({ queryKey: ['live-sessions', community.communityId] });
     void qc.invalidateQueries({ queryKey: ['stats', community.communityId] });
     void qc.invalidateQueries({ queryKey: ['audit-events', community.communityId] });
   };
@@ -290,6 +291,11 @@ function EventForm({ event: initialEvent, duplicate, onClose, onSaved }: { event
         })) return;
       }
     }
+    if (event?.liveModeEnabled && !form.liveModeEnabled && !await confirm({
+      title: 'Turn off Event Live?',
+      message: 'This ends all current live sessions for this event. Members will need to go live again if you turn it back on.',
+      confirmLabel: 'Turn off Event Live',
+    })) return;
     const overlapWarning = publish && form.venueId && canReadVenues
       ? await getVenueOverlap(community.communityId, form.venueId, startsAt.toISOString(), endsAt.toISOString(), event?.eventId).catch(() => null)
       : null;

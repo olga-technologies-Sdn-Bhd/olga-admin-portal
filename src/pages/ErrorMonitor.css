@@ -1,0 +1,8 @@
+.monitor .stats-grid { margin-top: 20px; }
+.monitor .card-head { flex-wrap: wrap; }
+.monitor-activity { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin-top: 16px; }
+.monitor td:nth-child(3) { min-width: 245px; max-width: 380px; white-space: normal; overflow-wrap: anywhere; }
+.monitor summary { cursor: pointer; color: var(--primary-text); font-weight: 600; }
+.monitor pre { white-space: pre-wrap; font-size: .8rem; line-height: 1.6; user-select: text; }
+.monitor input[type="datetime-local"] { max-width: 100%; min-width: 0; }
+.monitor label { min-width: 0; }

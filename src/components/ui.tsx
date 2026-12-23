@@ -148,6 +148,10 @@ export function ActionMenu({ label = 'More actions', children }: { label?: strin
 }
 
 const adminErrorCopy: Record<string, string> = {
+  ERROR_MONITOR_RANGE_INVALID: 'Choose a past interval of up to seven days within the last 30 days.',
+  ERROR_MONITOR_NOT_CONFIGURED: 'Log access has not been configured for this environment.',
+  ERROR_MONITOR_INCOMPLETE: 'Azure returned incomplete logs. Try a shorter time range.',
+  ERROR_MONITOR_UNAVAILABLE: 'Azure logs are unavailable. Retry or check the Core API workspace permissions.',
   PRIVACY_COMPLETION_EVIDENCE_REQUIRED: 'Complete the required work and record its evidence before closing this request.',
   RESOURCE_VERSION_CONFLICT: 'Someone updated this record. Load the latest version and review your changes before saving.',
   IF_MATCH_REQUIRED: 'Load the latest version before saving.',

@@ -235,6 +235,14 @@ export interface SciAdminOverview {
   totalSciCount: number;
   pendingApprovalCount: number;
   failedScoringJobCount: number;
+  pendingScoringJobCount?: number;
+  awaitingPublicationCount?: number;
+  skippedCandidateCount?: number;
+  stalledProjectionCount?: number;
+  estimatedContributionCount?: number;
+  confirmedContributionCount?: number;
+  estimatedMembershipMismatchCount?: number;
+  membershipMismatchCount?: number;
   asOf: string;
 }
 
