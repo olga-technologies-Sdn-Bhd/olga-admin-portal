@@ -70,7 +70,10 @@ export function Layout() {
       </div>
     </aside>
     <main className="content" id="main" tabIndex={-1}>
-      {target === 'production' && !useMocks && <div className="prod-banner">Production workspace. Changes affect live data.</div>}
+      {target === 'production' && !useMocks && <div className="prod-banner">
+        <Icon name="flag" />
+        <span>Production workspace. Changes affect live data.</span>
+      </div>}
       <ErrorBoundary><Suspense fallback={<LoadingState />}><Outlet /></Suspense></ErrorBoundary>
     </main>
   </div>;

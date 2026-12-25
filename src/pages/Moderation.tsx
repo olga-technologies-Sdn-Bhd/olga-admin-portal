@@ -64,7 +64,7 @@ export function Moderation() {
         {rows.length > 0 && (
           <div className="table-wrap" role="region" aria-label="Safety cases" tabIndex={0}>
             <table>
-              <thead><tr><th>Subject</th><th>Report</th><th>Priority</th><th>Owner</th><th>Reported</th><th>Status</th><th><span className="sr-only">Actions</span></th></tr></thead>
+              <thead><tr><th>Subject</th><th>Report</th><th>Priority</th><th>Owner</th><th>Reported</th><th>Status</th><th scope="col" className="actions-column">Actions</th></tr></thead>
               <tbody>
                 {rows.map((r) => {
                   const open = needsAttention(r);

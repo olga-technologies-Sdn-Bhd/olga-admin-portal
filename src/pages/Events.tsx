@@ -138,7 +138,7 @@ export function Events() {
                 <SortableHeader label="When" active={scheduleSorted && activeSort.key === 'startsAt'} direction={activeSort.direction} onSort={() => changeSort('startsAt')} />
                 <SortableHeader label="Participation" active={activeSort.key === 'attendeeCount'} direction={activeSort.direction} onSort={() => changeSort('attendeeCount')} />
                 <SortableHeader label="Status" active={activeSort.key === 'status'} direction={activeSort.direction} onSort={() => changeSort('status')} />
-                <th><span className="sr-only">Actions</span></th>
+                <th scope="col" className="actions-column">Actions</th>
               </tr></thead>
               <tbody>
                 {rows.map((e) => {
