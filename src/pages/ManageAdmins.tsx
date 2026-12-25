@@ -141,11 +141,11 @@ export function ManageAdmins() {
       <QueryState isLoading={grants.isLoading} error={grants.error} empty={grants.isSuccess && !grants.data.length}
         emptyText="No active community grants." onRetry={() => void grants.refetch()} />
       {!!grants.data?.length && <div className="table-wrap" role="region" aria-label="Company administrators" tabIndex={0}>
-        <table><thead><tr><th>Administrator</th><th>Granted</th><th>Expires</th><th><span className="sr-only">Actions</span></th></tr></thead>
+        <table><thead><tr><th>Administrator</th><th>Granted</th><th>Expires</th><th scope="col" className="actions-column">Actions</th></tr></thead>
           <tbody>{grants.data.map((row) => <tr key={row.adminPrincipalId}>
             <td><strong>{row.displayName}</strong><span className="sub">{row.adminPrincipalId}</span></td>
             <td>{fmtDate(row.grantedAt)}</td><td>{row.expiresAt ? fmtDate(row.expiresAt) : 'No expiry'}</td>
-            <td>{row.adminPrincipalId === context.actorId ? <span className="muted">Your access</span>
+            <td className="actions-column">{row.adminPrincipalId === context.actorId ? <span className="muted">Your access</span>
               : <button type="button" className="btn btn-danger btn-sm" disabled={revoke.isPending} onClick={async () => {
                 if (await confirm({ title: `Revoke access for ${row.displayName}?`,
                   message: `This removes their community admin grant for ${selectedCompany.name}.`, confirmLabel: 'Revoke access', danger: true }))

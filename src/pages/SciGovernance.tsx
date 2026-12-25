@@ -161,7 +161,7 @@ export function SciGovernance() {
       </div>
       <QueryState isLoading={approvals.isLoading} error={approvals.error} empty={approvals.isSuccess && items.length === 0}
         emptyText={pendingOnly ? 'No changes in progress in the loaded results.' : 'No changes yet.'} onRetry={() => void approvals.refetch()} />
-      {items.length > 0 && <div className="table-wrap" role="region" aria-label="SCI change approvals" tabIndex={0}><table><thead><tr><th>Change</th><th>Record</th><th>Requested</th><th>Status</th><th>Actions</th></tr></thead><tbody>
+      {items.length > 0 && <div className="table-wrap" role="region" aria-label="SCI change approvals" tabIndex={0}><table><thead><tr><th>Change</th><th>Record</th><th>Requested</th><th>Status</th><th scope="col" className="actions-column">Actions</th></tr></thead><tbody>
         {items.map((item) => {
           const pending = (decide.isPending && decide.variables?.item.changeApprovalId === item.changeApprovalId)
             || (apply.isPending && apply.variables?.changeApprovalId === item.changeApprovalId);

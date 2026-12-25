@@ -82,7 +82,7 @@ export function Members() {
                 <SortableHeader label="Role" active={sort.key === 'roleCategory'} direction={sort.direction} onSort={() => changeSort('roleCategory')} />
                 <SortableHeader label="Profile completion" active={sort.key === 'completenessScore'} direction={sort.direction} onSort={() => changeSort('completenessScore')} />
                 <SortableHeader label="Status" active={sort.key === 'profileStatus'} direction={sort.direction} onSort={() => changeSort('profileStatus')} />
-                <th><span className="sr-only">Actions</span></th>
+                <th scope="col" className="actions-column">Actions</th>
               </tr></thead>
               <tbody>
                 {rows.map((m) => {

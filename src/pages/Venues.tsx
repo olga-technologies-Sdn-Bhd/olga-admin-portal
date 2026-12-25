@@ -53,7 +53,7 @@ export function Venues() {
         {rows.length > 0 && (
           <div className="table-wrap" role="region" aria-label="Venues" tabIndex={0}>
             <table>
-              <thead><tr><th>Venue</th><th>Location</th><th>Time zone</th><th>Availability</th><th>Status</th>{(hasPermission('VENUE_MANAGE') || !mocksEnabled()) && <th><span className="sr-only">Actions</span></th>}</tr></thead>
+              <thead><tr><th>Venue</th><th>Location</th><th>Time zone</th><th>Availability</th><th>Status</th>{(hasPermission('VENUE_MANAGE') || !mocksEnabled()) && <th scope="col" className="actions-column">Actions</th>}</tr></thead>
               <tbody>
                 {pageRows.map((v) => (
                   <tr key={v.venueId}>
@@ -179,7 +179,7 @@ function VenuePackages({ venues }: { venues: Venue[] }) {
       <PageHeader title="Venue packages" actions={<button className="btn btn-primary" disabled={!venues.some((v) => canManageVenue(v.venueId) && v.status === 'ACTIVE')} onClick={() => showForm(null)}><Icon name="plus" /> Add package</button>} />
       <div className="toolbar"><VenueStatusTabs value={status} onChange={setStatus} label="Filter venue packages by status" /><ListCount count={packages.data ? packageRows.length : undefined} singular="package" /></div>
       <QueryState isLoading={packages.isLoading} error={packages.error} empty={packages.isSuccess && packageRows.length === 0} emptyText={status === 'ACTIVE' ? 'No active bookable venue packages.' : status === 'RETIRED' ? 'No retired venue packages.' : 'No venue packages yet.'} emptyIcon="venue" onRetry={() => void packages.refetch()} />
-      {!!packageRows.length && <div className="table-wrap"><table><thead><tr><th>Package</th><th>Venue</th><th>Commercial terms</th><th>Status</th><th><span className="sr-only">Actions</span></th></tr></thead><tbody>
+      {!!packageRows.length && <div className="table-wrap"><table><thead><tr><th>Package</th><th>Venue</th><th>Commercial terms</th><th>Status</th><th scope="col" className="actions-column">Actions</th></tr></thead><tbody>
         {packageRows.map((p) => <tr key={p.venuePackageId}><td><strong>{p.name}</strong><span className="sub">{p.venuePackageId}</span></td><td>{venueName(p.venueId)}{!venues.some((venue) => venue.venueId === p.venueId && venue.status === 'ACTIVE' && venue.availableForBooking !== false) && <span className="sub">Venue unavailable for booking</span>}</td><td>{p.currency} {(p.priceMinor / 100).toFixed(2)}<span className="sub">{p.minGuests}–{p.maxGuests} guests</span></td><td><Badge value={p.status} /></td><td><div className="row-actions">
           {canManageVenue(p.venueId) && p.status === 'ACTIVE' && <button className="btn btn-sm" disabled={changeStatus.isPending} onClick={() => showForm(p)}>Edit</button>}
           <button className="btn btn-sm" disabled={!canManageVenue(p.venueId) || changeStatus.isPending || !venues.some((venue) => venue.venueId === p.venueId && venue.status === 'ACTIVE')} onClick={() => void requestStatusChange(p)}>{p.status === 'ACTIVE' ? 'Retire' : 'Reactivate'}</button>

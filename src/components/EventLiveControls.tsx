@@ -44,10 +44,10 @@ export function EventLiveControls({ communityId, eventId, zone }: { communityId:
     <QueryState isLoading={sessions.isLoading} error={sessions.error} empty={sessions.isSuccess && !sessions.data.length}
       emptyText="No attendees are live right now." onRetry={() => void sessions.refetch()} />
     {!!sessions.data?.length && <div className="table-wrap" role="region" aria-label="Live sessions" tabIndex={0}>
-      <table><thead><tr><th>Attendee</th><th>Live until</th><th><span className="sr-only">Actions</span></th></tr></thead>
+      <table><thead><tr><th>Attendee</th><th>Live until</th><th scope="col" className="actions-column">Actions</th></tr></thead>
         <tbody>{sessions.data.map((row) => <tr key={row.sessionId}>
           <td>{row.displayName ?? row.memberId}</td><td>{fmtDate(row.activeUntil, zone)}</td>
-          <td><button type="button" className="btn btn-danger btn-sm" disabled={end.isPending} onClick={async () => {
+          <td className="actions-column"><button type="button" className="btn btn-danger btn-sm" disabled={end.isPending} onClick={async () => {
             if (await confirm({ title: 'End Go Live?', message: `End the current session for ${row.displayName ?? row.memberId}.`, confirmLabel: 'End Go Live', danger: true }))
               end.mutate(row);
           }}>End Go Live</button></td>

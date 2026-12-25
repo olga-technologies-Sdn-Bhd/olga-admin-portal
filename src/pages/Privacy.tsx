@@ -75,7 +75,7 @@ export function Privacy() {
         {rows.length > 0 && (
           <div className="table-wrap" role="region" aria-label="Personal data requests" tabIndex={0}>
             <table>
-              <thead><tr><th>Member and request</th><th>Received</th><th>Due</th><th>Status</th><th><span className="sr-only">Actions</span></th></tr></thead>
+              <thead><tr><th>Member and request</th><th>Received</th><th>Due</th><th>Status</th><th scope="col" className="actions-column">Actions</th></tr></thead>
               <tbody>
                 {rows.map((p) => {
                   const overdue = !closed(p) && p.dueAt !== null && Date.parse(p.dueAt) < now;
