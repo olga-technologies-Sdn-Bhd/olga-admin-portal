@@ -93,7 +93,7 @@ The panel also includes:
 - code-split routes, an error boundary, toasts and confirm dialogs
 - request timeouts
 - security headers (CSP, HSTS, framing)
-- CI and manually triggered deployments
+- Automatic dev deployments and manual production releases
 
 **Stack:** React 19 · TypeScript (strict) · Vite · React Router · TanStack Query · MSAL (Entra ID) · Vitest · ESLint
 
@@ -108,7 +108,7 @@ The panel also includes:
 | `develop` | `dev` | Dev admin panel → dev Olga.Core |
 | `main` | `prd` | Prod admin panel → prod Olga.Core |
 
-Start the `build-test-deploy` workflow manually from GitHub Actions and select `dev` or `prd`. Production deployments require `main`. After the checks pass, `scripts/write-config.mjs` writes the environment-specific `config.json` and security headers before the build artifact is uploaded to Azure Static Web Apps.
+Pushes and merges to `develop` automatically deploy to `dev`. You can also run `build-test-deploy` manually for `dev` or `prd`. Production requires a manual run from `main`. After the checks pass, `scripts/write-config.mjs` writes the environment-specific `config.json` and security headers before the build artifact is uploaded to Azure Static Web Apps.
 
 ### Login modes
 
@@ -236,7 +236,7 @@ The `build-test-deploy` workflow runs linting, type checking, tests, and a build
 ## Branching
 
 - **`main`** is production. It changes only through PRs from `develop`.
-- **`develop`** is the integration branch for manual dev deployments.
+- **`develop`** is the integration branch for automatic dev deployments.
 - Branch features off `develop` as `feature/<name>` and open PRs back into `develop`.
 
 Member authentication is separate from this portal: Core/NLP mobile routes use revocable member sessions; this portal continues using its workforce Entra API token and admin policies. Deploy database migration `024_member_sessions.sql` before the matching backend release. Admin database writes now attribute `updated_by` to the resolved admin principal. See `Olga.Infrastructure/docs/CORE_CHAT_INFRASTRUCTURE.md` for release ordering.
